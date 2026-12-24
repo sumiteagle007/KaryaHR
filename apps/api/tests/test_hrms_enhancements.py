@@ -26,6 +26,21 @@ def test_emp_code_normalization_and_invalid_values() -> None:
         normalize_emp_code("EMP 001")
 
 
+async def test_reporting_manager_is_not_required() -> None:
+    import uuid
+
+    from src.employees.hierarchy import assert_reporting_manager
+
+    await assert_reporting_manager(
+        session=None,  # type: ignore[arg-type]
+        tenant_id=uuid.uuid4(),
+        employee_id=None,
+        manager_id=None,
+        role_codes=["employee"],
+        required=False,
+    )
+
+
 def test_reporting_cycle_is_rejected() -> None:
     e1, e2, e3 = __import__("uuid").uuid4(), __import__("uuid").uuid4(), __import__("uuid").uuid4()
     emp_map = {e1: None, e2: e1, e3: e2}

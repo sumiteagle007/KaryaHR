@@ -61,7 +61,7 @@ from src.identity.rbac import (
     DEFAULT_ROLE_TEMPLATES,
     DataScope,
     TargetResourceContext,
-    assert_no_privilege_escalation,
+    assert_can_assign_workspace_roles,
     evaluate_tuple_permission,
 )
 from src.identity.service import write_audit_log
@@ -224,7 +224,7 @@ async def create_employee(
     ctx: TenantContext,
     payload: EmployeeCreateRequest,
     auth_store: AuthVersionStore | None = None,
-    require_manager: bool = True,
+    require_manager: bool = False,
 ) -> EmployeeDetailResponse:
     entity_id = payload.legal_entity_id or await _resolve_default_entity_id(session, ctx.tenant_id)
     grants = await load_actor_grants(session, ctx)
@@ -468,6 +468,11 @@ async def provision_employee_access(
     actor_permissions = {p for g in grants for p in g.permissions}
 
     requested_codes = sorted({c.strip().lower() for c in payload.role_codes if c.strip()} | {"employee"})
+    if "company_owner" in requested_codes:
+        raise ForbiddenError(
+            "Company Owner cannot be assigned as an additional workspace role.",
+            code="OWNER_ROLE_ASSIGNMENT_BLOCKED",
+        )
     roles = (
         await session.execute(
             select(Role).where(
@@ -482,13 +487,13 @@ async def provision_employee_access(
         missing = sorted(set(requested_codes) - found_codes)
         raise ValidationError(f"Unknown role code(s): {', '.join(missing)}.")
 
-    elevated_roles = [r for r in roles if r.code != "employee"]
-    if elevated_roles:
-        elevated_perms = {p for r in elevated_roles for p in (r.permissions_jsonb or [])}
-        assert_no_privilege_escalation(
+    for role in roles:
+        assert_can_assign_workspace_roles(
             actor_role_codes=actor_role_codes,
             actor_permissions=actor_permissions,
-            target_permissions=elevated_perms,
+            target_role_code=role.code,
+            target_permissions=set(role.permissions_jsonb or []),
+            target_is_system_template=bool(role.is_system_template),
         )
 
     if emp.membership_id is not None:
@@ -507,14 +512,17 @@ async def provision_employee_access(
                 )
             )
         ).scalars().all()
-        existing_elevated = [r for r in existing_roles if r.code != "employee"]
-        if existing_elevated:
-            existing_perms = {p for r in existing_elevated for p in (r.permissions_jsonb or [])}
-            assert_no_privilege_escalation(
-                actor_role_codes=actor_role_codes,
-                actor_permissions=actor_permissions,
-                target_permissions=existing_perms,
-            )
+        for role in existing_roles:
+            if role.code in {"employee", "company_owner"}:
+                continue
+            if role.code not in requested_codes:
+                assert_can_assign_workspace_roles(
+                    actor_role_codes=actor_role_codes,
+                    actor_permissions=actor_permissions,
+                    target_role_code=role.code,
+                    target_permissions=set(role.permissions_jsonb or []),
+                    target_is_system_template=bool(role.is_system_template),
+                )
 
     email_norm = emp.work_email.strip().lower()
     identity = (
@@ -586,6 +594,26 @@ async def provision_employee_access(
             )
         ).scalars().all()
     }
+    owner_role = (
+        await session.execute(
+            select(Role).where(
+                Role.tenant_id == ctx.tenant_id,
+                Role.code == "company_owner",
+                Role.deleted_at.is_(None),
+            )
+        )
+    ).scalar_one_or_none()
+    owner_assignment = existing_uras.get(owner_role.id) if owner_role is not None else None
+    if (
+        owner_role is not None
+        and owner_assignment is not None
+        and owner_assignment.deleted_at is None
+        and owner_role.id not in {role.id for role in roles}
+    ):
+        # Linking an employee record must not strip the Company Owner account.
+        roles = [*roles, owner_role]
+        requested_codes = sorted({*requested_codes, "company_owner"})
+
     target_role_ids = {r.id for r in roles}
     now = datetime.now(UTC)
 
@@ -600,7 +628,7 @@ async def provision_employee_access(
         elif payload.data_scope is not None:
             scope_val = payload.data_scope
         else:
-            scope_val = tpl_scope_map.get(role.code, DataScope.TENANT_ALL.value)
+            scope_val = tpl_scope_map.get(role.code, DataScope.SELF.value)
 
         scope_branches = [str(emp.branch_id)] if scope_val == DataScope.SCOPED.value else []
         scope_depts = (
@@ -939,7 +967,7 @@ async def update_employee(
             employee_id=emp.id,
             manager_id=payload.manager_id,
             role_codes=role_codes or ["employee"],
-            required=True,
+            required=False,
         )
         emp.manager_id = payload.manager_id
 
@@ -1045,7 +1073,7 @@ async def apply_job_change(
             employee_id=emp.id,
             manager_id=payload.manager_id,
             role_codes=role_codes or ["employee"],
-            required=True,
+            required=False,
         )
 
     existing = (

@@ -23,23 +23,48 @@ const loginSchema = z.object({
 
 type LoginForm = z.infer<typeof loginSchema>;
 
+interface AccountChoice {
+  role_code: string;
+  label: string;
+}
+
 interface LoginResponse {
-  status: "authenticated" | "mfa_required" | "mfa_enrollment_required" | "select_workspace";
+  status:
+    | "authenticated"
+    | "mfa_required"
+    | "mfa_enrollment_required"
+    | "select_workspace"
+    | "select_role";
   access_token?: string;
   mfa_challenge_token?: string;
   workspaces: WorkspaceSummary[];
+  accounts?: AccountChoice[];
 }
 
 export default function LoginPage() {
   const router = useRouter();
-  const { setToken } = useAuth();
+  const { token, isLoading, setToken } = useAuth();
   const { pushToast } = useToast();
 
+  React.useEffect(() => {
+    if (!isLoading && token) {
+      router.replace("/dashboard");
+    }
+  }, [isLoading, token, router]);
+
   const [step, setStep] = React.useState<
-    "credentials" | "workspace" | "mfa" | "enroll_mfa" | "forgot_password" | "reset_password"
+    | "credentials"
+    | "workspace"
+    | "account"
+    | "mfa"
+    | "enroll_mfa"
+    | "forgot_password"
+    | "reset_password"
   >("credentials");
   const [challengeToken, setChallengeToken] = React.useState<string | null>(null);
   const [workspaces, setWorkspaces] = React.useState<WorkspaceSummary[]>([]);
+  const [accounts, setAccounts] = React.useState<AccountChoice[]>([]);
+  const [selectedSlug, setSelectedSlug] = React.useState<string | null>(null);
   const [mfaCode, setMfaCode] = React.useState("");
   const [mfaSecret, setMfaSecret] = React.useState<string | null>(null);
   const [mfaUri, setMfaUri] = React.useState<string | null>(null);
@@ -69,9 +94,17 @@ export default function LoginPage() {
     }
     setChallengeToken(res.mfa_challenge_token ?? null);
     setWorkspaces(res.workspaces);
+    setAccounts(res.accounts ?? []);
+    if (res.workspaces[0]?.tenant_slug) {
+      setSelectedSlug(res.workspaces[0].tenant_slug);
+    }
 
     if (res.status === "select_workspace") {
       setStep("workspace");
+      return;
+    }
+    if (res.status === "select_role") {
+      setStep("account");
       return;
     }
     if (res.status === "mfa_required") {
@@ -109,6 +142,7 @@ export default function LoginPage() {
 
   const onSelectWorkspace = async (slug: string) => {
     setServerError(null);
+    setSelectedSlug(slug);
     const values = getValues();
     try {
       const res = await apiFetch<LoginResponse>("/auth/login", {
@@ -125,9 +159,30 @@ export default function LoginPage() {
     }
   };
 
+  const onSelectAccount = async (roleCode: string) => {
+    setServerError(null);
+    const values = getValues();
+    try {
+      const res = await apiFetch<LoginResponse>("/auth/login", {
+        method: "POST",
+        body: JSON.stringify({
+          email: values.email,
+          password: values.password,
+          tenant_slug: selectedSlug || values.tenant_slug?.trim() || undefined,
+          role_code: roleCode,
+        }),
+      });
+      await handleAuthResult(res);
+    } catch (err) {
+      setServerError(err instanceof ApiError ? err.message : "Unable to open that account.");
+    }
+  };
+
   const restartSignIn = () => {
     setStep("credentials");
     setChallengeToken(null);
+    setAccounts([]);
+    setSelectedSlug(null);
     setMfaCode("");
     setMfaSecret(null);
     setMfaUri(null);
@@ -284,6 +339,31 @@ export default function LoginPage() {
                 Continue
               </Button>
             </form>
+          )}
+
+          {step === "account" && (
+            <div className="space-y-3">
+              <h2 className="text-[16px] font-semibold">Choose an account</h2>
+              <p className="text-[13px] text-[var(--karya-text-secondary)]">
+                This email is linked to more than one account. Select the one you want to use.
+              </p>
+              {accounts.map((account) => (
+                <button
+                  key={account.role_code}
+                  type="button"
+                  onClick={() => void onSelectAccount(account.role_code)}
+                  className="flex w-full items-center justify-between rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] p-3 text-left hover:bg-[var(--karya-bg-subtle)]"
+                >
+                  <div>
+                    <p className="text-[14px] font-medium">{account.label}</p>
+                    <p className="text-[12px] text-[var(--karya-text-muted)]">
+                      {workspaces[0]?.tenant_name ?? "Workspace"}
+                    </p>
+                  </div>
+                  <span className="text-[12px] font-medium text-[var(--karya-brand)]">Open</span>
+                </button>
+              ))}
+            </div>
           )}
 
           {step === "workspace" && (

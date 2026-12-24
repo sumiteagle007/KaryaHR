@@ -25,45 +25,103 @@ export class ApiError extends Error {
 }
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
-const TOKEN_STORAGE_KEY = "karyahr_access_token";
+export const TOKEN_STORAGE_KEY = "karyahr_access_token";
+const REFRESH_LOCK = "karyahr-refresh";
+export const AUTH_CHANNEL = "karyahr-auth";
+
+export type RefreshOutcome =
+  | { status: "refreshed"; token: string }
+  | { status: "unauthorized" }
+  | { status: "unavailable" };
 
 type TokenRefreshListener = (nextToken: string | null) => void;
 let refreshListener: TokenRefreshListener | null = null;
-let inflightRefresh: Promise<string | null> | null = null;
+let inflightRefresh: Promise<RefreshOutcome> | null = null;
 
 export function registerTokenRefreshListener(listener: TokenRefreshListener | null): void {
   refreshListener = listener;
 }
 
-async function tryRefreshAccessToken(): Promise<string | null> {
-  if (inflightRefresh) return inflightRefresh;
-  inflightRefresh = (async () => {
-    try {
-      const res = await fetch(`${API_BASE}/auth/refresh`, {
-        method: "POST",
-        credentials: "include",
-      });
-      if (!res.ok) {
-        if (typeof window !== "undefined") {
-          window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
-        }
-        refreshListener?.(null);
-        return null;
+export function readAccessTokenExpiryMs(token: string): number | null {
+  try {
+    const payload = token.split(".")[1];
+    if (!payload) return null;
+    const normalized = payload.replace(/-/g, "+").replace(/_/g, "/");
+    const padded = normalized + "=".repeat((4 - (normalized.length % 4)) % 4);
+    const claims = JSON.parse(atob(padded)) as { exp?: unknown };
+    return typeof claims.exp === "number" ? claims.exp * 1000 : null;
+  } catch {
+    return null;
+  }
+}
+
+export function isAccessTokenFresh(token: string | null, minRemainingMs = 60_000): boolean {
+  if (!token) return false;
+  const expiresAt = readAccessTokenExpiryMs(token);
+  if (expiresAt == null) return false;
+  return expiresAt - Date.now() > minRemainingMs;
+}
+
+function broadcastAuth(token: string | null): void {
+  if (typeof BroadcastChannel === "undefined") return;
+  try {
+    const channel = new BroadcastChannel(AUTH_CHANNEL);
+    channel.postMessage({ type: "token", token });
+    channel.close();
+  } catch {
+    // Other tabs can still refresh from the cookie on their next request.
+  }
+}
+
+async function withRefreshLock<T>(work: () => Promise<T>): Promise<T> {
+  if (typeof navigator !== "undefined" && navigator.locks?.request) {
+    return navigator.locks.request(REFRESH_LOCK, work);
+  }
+  return work();
+}
+
+async function performRefresh(): Promise<RefreshOutcome> {
+  try {
+    const res = await fetch(`${API_BASE}/auth/refresh`, {
+      method: "POST",
+      credentials: "include",
+    });
+    if (res.status === 401 || res.status === 403) {
+      if (typeof window !== "undefined") {
+        window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
       }
-      const data = (await res.json()) as { access_token?: string | null };
-      const next = data.access_token ?? null;
-      if (next && typeof window !== "undefined") {
-        window.sessionStorage.setItem(TOKEN_STORAGE_KEY, next);
-      }
-      refreshListener?.(next);
-      return next;
-    } catch {
-      return null;
-    } finally {
-      inflightRefresh = null;
+      refreshListener?.(null);
+      return { status: "unauthorized" };
     }
-  })();
+    if (!res.ok) {
+      return { status: "unavailable" };
+    }
+    const data = (await res.json()) as { access_token?: string | null };
+    const next = data.access_token ?? null;
+    if (!next) {
+      return { status: "unavailable" };
+    }
+    if (typeof window !== "undefined") {
+      window.sessionStorage.setItem(TOKEN_STORAGE_KEY, next);
+    }
+    refreshListener?.(next);
+    broadcastAuth(next);
+    return { status: "refreshed", token: next };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+export async function refreshAccessToken(): Promise<RefreshOutcome> {
+  if (inflightRefresh) return inflightRefresh;
+  inflightRefresh = withRefreshLock(performRefresh).finally(() => {
+    inflightRefresh = null;
+  });
   return inflightRefresh;
+}
+
+export function publishLogout(): void {
+  broadcastAuth(null);
 }
 
 export async function apiFetch<T>(
@@ -98,9 +156,9 @@ export async function apiFetch<T>(
     !path.startsWith("/auth/forgot-password") &&
     !path.startsWith("/auth/reset-password")
   ) {
-    const rotated = await tryRefreshAccessToken();
-    if (rotated) {
-      return apiFetch<T>(path, { ...options, token: rotated, _retried: true });
+    const outcome = await refreshAccessToken();
+    if (outcome.status === "refreshed") {
+      return apiFetch<T>(path, { ...options, token: outcome.token, _retried: true });
     }
   }
 

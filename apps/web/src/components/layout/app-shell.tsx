@@ -54,7 +54,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { token, me, isLoading, logout, switchWorkspace } = useAuth();
+  const { token, me, isLoading, logout, switchWorkspace, switchAccount } = useAuth();
   const [collapsed, setCollapsed] = React.useState(false);
   const [paletteOpen, setPaletteOpen] = React.useState(false);
   const [copilotOpen, setCopilotOpen] = React.useState(false);
@@ -243,6 +243,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </Link>
             )}
 
+            {me && (me.accounts?.length ?? 0) > 1 && (
+              <select
+                aria-label="Switch account"
+                value={me.active_role ?? me.accounts?.[0]?.role_code ?? ""}
+                onChange={(e) => void switchAccount(e.target.value)}
+                className="hidden h-9 rounded-lg border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-2 text-[13px] lg:block"
+              >
+                {me.accounts?.map((account) => (
+                  <option key={account.role_code} value={account.role_code}>
+                    {account.label}
+                  </option>
+                ))}
+              </select>
+            )}
+
             {me && me.workspaces.length > 1 && (
               <select
                 aria-label="Switch workspace"
@@ -352,6 +367,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <p className="px-2 pb-2 text-[12px] text-[var(--karya-text-muted)]">
                       {formatRoleList(me.role_codes)}
                     </p>
+                    {(me.accounts?.length ?? 0) > 1 &&
+                      me.accounts?.map((account) => (
+                        <button
+                          key={account.role_code}
+                          type="button"
+                          onClick={() => void switchAccount(account.role_code)}
+                          className="flex min-h-11 w-full items-center gap-2 rounded-lg px-2 text-[13px] hover:bg-[var(--karya-bg-subtle)]"
+                        >
+                          {account.role_code === me.active_role ? "Using " : "Switch to "}
+                          {account.label}
+                        </button>
+                      ))}
                     <button
                       type="button"
                       onClick={toggleTheme}

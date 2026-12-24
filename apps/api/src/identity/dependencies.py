@@ -43,6 +43,8 @@ async def get_current_context(
     token_av = int(payload["av"])
     support_grant_raw = payload.get("sgrant")
     support_grant_id = uuid.UUID(str(support_grant_raw)) if support_grant_raw else None
+    role_raw = payload.get("role")
+    active_role = str(role_raw).strip().lower() if role_raw else None
 
     # Sub-second revocation check against Redis auth_version
     try:
@@ -62,6 +64,7 @@ async def get_current_context(
         membership_id=membership_id,
         auth_version=token_av,
         support_grant_id=support_grant_id,
+        active_role=active_role,
     )
 
 
@@ -118,6 +121,30 @@ async def get_tenant_db(
                 raise UnauthorizedError("Membership is inactive or revoked.", code="MEMBERSHIP_INACTIVE")
             if membership.auth_version != ctx.auth_version:
                 raise UnauthorizedError("Session revoked. Please sign in again.", code="SESSION_REVOKED")
+            if ctx.active_role:
+                assigned = (
+                    await session.execute(
+                        select(Role.id)
+                        .join(
+                            UserRoleAssignment,
+                            (UserRoleAssignment.role_id == Role.id)
+                            & (UserRoleAssignment.tenant_id == Role.tenant_id),
+                        )
+                        .where(
+                            UserRoleAssignment.tenant_id == ctx.tenant_id,
+                            UserRoleAssignment.membership_id == ctx.membership_id,
+                            UserRoleAssignment.deleted_at.is_(None),
+                            Role.code == ctx.active_role,
+                            Role.deleted_at.is_(None),
+                        )
+                        .limit(1)
+                    )
+                ).scalar_one_or_none()
+                if assigned is None:
+                    raise UnauthorizedError(
+                        "This account is no longer available. Please sign in again.",
+                        code="ACCOUNT_REVOKED",
+                    )
             yield session
 
 
@@ -175,7 +202,10 @@ async def load_actor_grants(
     )
     rows = (await session.execute(stmt)).all()
     grants: list[RoleGrantTuple] = []
+    allowed_roles = {ctx.active_role, "employee"} if ctx.active_role else None
     for assignment, role in rows:
+        if allowed_roles is not None and role.code not in allowed_roles:
+            continue
         grants.append(
             RoleGrantTuple(
                 role_code=role.code,

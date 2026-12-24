@@ -73,6 +73,7 @@ def create_access_token(
     membership_id: uuid.UUID,
     auth_version: int,
     support_grant_id: uuid.UUID | None = None,
+    active_role: str | None = None,
     ttl_minutes: int | None = None,
 ) -> str:
     """Issue a short-lived tenant-scoped JWT carrying auth_version for <1s revocation."""
@@ -90,6 +91,8 @@ def create_access_token(
     }
     if support_grant_id is not None:
         payload["sgrant"] = str(support_grant_id)
+    if active_role:
+        payload["role"] = active_role
     return jwt.encode(payload, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
 
 
@@ -100,6 +103,7 @@ def create_refresh_token(
     membership_id: uuid.UUID,
     auth_version: int,
     jti: str,
+    active_role: str | None = None,
 ) -> str:
     """Issue a rotating refresh token tracked by jti in Redis."""
     now = datetime.now(UTC)
@@ -114,16 +118,24 @@ def create_refresh_token(
         "iat": int(now.timestamp()),
         "exp": int(exp.timestamp()),
     }
+    if active_role:
+        payload["role"] = active_role
     return jwt.encode(payload, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
 
 
-def create_mfa_challenge_token(*, identity_id: uuid.UUID, tenant_id: uuid.UUID | None) -> str:
+def create_mfa_challenge_token(
+    *,
+    identity_id: uuid.UUID,
+    tenant_id: uuid.UUID | None,
+    active_role: str | None = None,
+) -> str:
     """Issue a 5-minute single-purpose token to complete MFA verification."""
     now = datetime.now(UTC)
     exp = now + timedelta(minutes=5)
     payload: dict[str, Any] = {
         "sub": str(identity_id),
         "tid": str(tenant_id) if tenant_id else None,
+        "role": active_role,
         "type": "mfa_challenge",
         "jti": str(uuid.uuid4()),
         "iat": int(now.timestamp()),

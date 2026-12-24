@@ -52,6 +52,33 @@ class RoleTemplate:
     sensitive_flags: tuple[str, ...] = ()
 
 
+# Company Admin grant. Department Head uses the same tenant-wide admin access, without employee create.
+COMPANY_ADMIN_PERMISSIONS: tuple[str, ...] = (
+    "billing.view", "billing.edit", "billing.export",
+    "support_access.view", "support_access.create", "support_access.edit", "support_access.delete",
+    "statutory.view",
+    "org.view", "org.create", "org.edit", "org.delete",
+    "roles.view", "roles.create", "roles.edit", "roles.delete",
+    "workflows.view", "workflows.create", "workflows.edit", "workflows.delete",
+    "emp.view", "emp.create", "emp.edit", "emp.export", "emp.delete",
+    "attendance.view", "attendance.create", "attendance.edit", "attendance.export",
+    "leave.view", "leave.create", "leave.edit", "leave.export",
+    "expense.view", "expense.create", "expense.edit",
+    "exit.view", "exit.edit", "exit.export",
+    "recruitment.view", "recruitment.create", "recruitment.edit", "recruitment.export",
+    "performance.view", "performance.cycle.manage",
+    "ai.copilot.use", "ai.analytics.query", "ai.draft.confirm",
+    "integrations.manage",
+    "reports.view", "reports.export", "reports.custom.manage",
+    "audit.view", "audit.export",
+    "production.view", "production.create", "production.edit", "production.approve",
+    "production.assign", "production.catalog", "production.catalog.global",
+    "production.audit", "production.export",
+)
+DEPT_HEAD_PERMISSIONS: tuple[str, ...] = tuple(
+    permission for permission in COMPANY_ADMIN_PERMISSIONS if permission != "emp.create"
+)
+
 # All 10 tenant role templates matching Deliverable 4 (Platform Super Admin is global is_platform_admin)
 DEFAULT_ROLE_TEMPLATES: tuple[RoleTemplate, ...] = (
     RoleTemplate(
@@ -103,28 +130,7 @@ DEFAULT_ROLE_TEMPLATES: tuple[RoleTemplate, ...] = (
         default_scope=DataScope.TENANT_ALL,
         requires_mfa=True,
         # Explicitly excludes Payroll & Compensation by default (BUG-008 / D-006)
-        permissions=(
-            "billing.view", "billing.edit", "billing.export",
-            "support_access.view", "support_access.create", "support_access.edit", "support_access.delete",
-            "statutory.view",
-            "org.view", "org.create", "org.edit", "org.delete",
-            "roles.view", "roles.create", "roles.edit", "roles.delete",
-            "workflows.view", "workflows.create", "workflows.edit", "workflows.delete",
-            "emp.view", "emp.create", "emp.edit", "emp.export", "emp.delete",
-            "attendance.view", "attendance.create", "attendance.edit", "attendance.export",
-            "leave.view", "leave.create", "leave.edit", "leave.export",
-            "expense.view", "expense.create", "expense.edit",
-            "exit.view", "exit.edit", "exit.export",
-            "recruitment.view", "recruitment.create", "recruitment.edit", "recruitment.export",
-            "performance.view", "performance.cycle.manage",
-            "ai.copilot.use", "ai.analytics.query", "ai.draft.confirm",
-            "integrations.manage",
-            "reports.view", "reports.export", "reports.custom.manage",
-            "audit.view", "audit.export",
-            "production.view", "production.create", "production.edit", "production.approve",
-            "production.assign", "production.catalog", "production.catalog.global",
-            "production.audit", "production.export",
-        ),
+        permissions=COMPANY_ADMIN_PERMISSIONS,
         sensitive_flags=(),
     ),
     RoleTemplate(
@@ -134,6 +140,7 @@ DEFAULT_ROLE_TEMPLATES: tuple[RoleTemplate, ...] = (
         requires_mfa=False,
         permissions=(
             "org.view", "org.create", "org.edit",
+            "roles.view", "roles.create",
             "workflows.view", "workflows.create", "workflows.edit",
             "emp.view", "emp.create", "emp.edit", "emp.approve", "emp.export", "emp.delete",
             "emp.compensation.view", "emp.compensation.create", "emp.compensation.edit", "emp.compensation.export",
@@ -161,6 +168,7 @@ DEFAULT_ROLE_TEMPLATES: tuple[RoleTemplate, ...] = (
         requires_mfa=False,
         permissions=(
             "org.view",
+            "roles.view", "roles.create",
             "emp.view", "emp.create", "emp.edit", "emp.export",
             "attendance.view", "attendance.create", "attendance.edit", "attendance.export",
             "leave.view", "leave.create", "leave.edit", "leave.export",
@@ -235,21 +243,9 @@ DEFAULT_ROLE_TEMPLATES: tuple[RoleTemplate, ...] = (
     RoleTemplate(
         code="dept_head",
         name="Department Head",
-        default_scope=DataScope.DEPT,
-        requires_mfa=False,
-        permissions=(
-            "org.view",
-            "emp.view", "emp.export",
-            "attendance.view", "attendance.approve", "attendance.export",
-            "leave.view", "leave.approve", "leave.export",
-            "expense.view", "expense.approve", "expense.export",
-            "exit.view", "exit.approve",
-            "recruitment.view", "recruitment.create", "recruitment.approve",
-            "performance.view", "performance.approve", "performance.export",
-            "ai.copilot.use", "ai.analytics.query",
-            "reports.view", "reports.export", "reports.custom.manage",
-            "production.view", "production.approve", "production.export",
-        ),
+        default_scope=DataScope.TENANT_ALL,
+        requires_mfa=True,
+        permissions=DEPT_HEAD_PERMISSIONS,
     ),
     RoleTemplate(
         code="reporting_manager",
@@ -429,3 +425,72 @@ def assert_no_privilege_escalation(
             f"You cannot grant permissions you do not hold: {', '.join(sorted(unheld))}.",
             code="PRIVILEGE_ESCALATION_BLOCKED",
         )
+
+
+# Membership role assignment. Department Head keeps the access already used to manage logins.
+WORKSPACE_ROLE_ASSIGNERS: frozenset[str] = frozenset(
+    {
+        "company_owner",
+        "company_admin",
+        "hr_head",
+        "hr_executive",
+        "dept_head",
+    }
+)
+OWNER_ONLY_ASSIGNABLE_ROLES: frozenset[str] = frozenset(
+    {
+        "company_admin",
+        "dept_head",
+        "payroll_admin",
+        "finance_manager",
+    }
+)
+SYSTEM_ROLE_CODES: frozenset[str] = frozenset(template.code for template in DEFAULT_ROLE_TEMPLATES)
+
+
+def assert_can_assign_workspace_roles(
+    *,
+    actor_role_codes: set[str],
+    actor_permissions: set[str],
+    target_role_code: str,
+    target_permissions: set[str],
+    target_is_system_template: bool,
+) -> None:
+    """Allow designated assigners to add or remove workspace roles, never Company Owner."""
+    if not (actor_role_codes & WORKSPACE_ROLE_ASSIGNERS):
+        raise ForbiddenError(
+            "You do not have permission to assign workspace roles.",
+            code="ROLE_ASSIGNMENT_FORBIDDEN",
+        )
+
+    code = target_role_code.strip().lower()
+    if code == "employee":
+        return
+    if code == "company_owner":
+        raise ForbiddenError(
+            "Company Owner cannot be assigned as an additional workspace role.",
+            code="OWNER_ROLE_ASSIGNMENT_BLOCKED",
+        )
+    if code in OWNER_ONLY_ASSIGNABLE_ROLES and "company_owner" not in actor_role_codes:
+        raise ForbiddenError(
+            "Only a Company Owner may assign that workspace role.",
+            code="PRIVILEGE_ESCALATION_BLOCKED",
+        )
+
+    if target_is_system_template or code in SYSTEM_ROLE_CODES:
+        is_owner = "company_owner" in actor_role_codes
+        if not is_owner:
+            owner_only = target_permissions & OWNER_RESTRICTED_PERMISSIONS
+            if owner_only:
+                raise ForbiddenError(
+                    "Only a Company Owner may grant restricted payroll/compensation permissions: "
+                    f"{', '.join(sorted(owner_only))}.",
+                    code="PRIVILEGE_ESCALATION_BLOCKED",
+                )
+        return
+
+    assert_no_privilege_escalation(
+        actor_role_codes=actor_role_codes,
+        actor_permissions=actor_permissions,
+        target_permissions=target_permissions,
+    )

@@ -12,7 +12,9 @@ from src.employees.schemas import CompHistoryItem, DocumentItem, SensitiveOutput
 _AADHAAR_DIGITS_RE = re.compile(r"^\d{12}$")
 _LAST4_RE = re.compile(r"^\d{4}$")
 _EMP_CODE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{1,63}$")
-MANAGER_EDIT_ROLES = frozenset({"company_owner", "company_admin", "hr_head", "hr_executive"})
+MANAGER_EDIT_ROLES = frozenset(
+    {"company_owner", "company_admin", "dept_head", "hr_head", "hr_executive"}
+)
 
 
 def normalize_emp_code(raw: str) -> str:

@@ -26,6 +26,7 @@ def test_openapi_schema_exports_sprint1_routes() -> None:
         "/api/v1/auth/login",
         "/api/v1/auth/mfa/verify",
         "/api/v1/auth/switch-tenant",
+        "/api/v1/auth/switch-role",
         "/api/v1/auth/me",
         "/api/v1/platform/plans",
         "/api/v1/platform/signup",
