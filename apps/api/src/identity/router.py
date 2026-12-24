@@ -26,6 +26,7 @@ from src.identity.schemas import (
     MfaSetupResponse,
     MfaVerifyRequest,
     ResetPasswordRequest,
+    SwitchRoleRequest,
     SwitchTenantRequest,
 )
 from src.identity.service import (
@@ -37,6 +38,7 @@ from src.identity.service import (
     request_password_reset,
     reset_password_with_token,
     setup_mfa_for_identity,
+    switch_account_role,
     switch_tenant_workspace,
     verify_mfa_challenge,
 )
@@ -83,6 +85,7 @@ async def login(
         email=payload.email,
         password=payload.password,
         tenant_slug=payload.tenant_slug,
+        role_code=payload.role_code,
         client_ip=_extract_client_ip(request),
     )
     _set_refresh_cookie(response, refresh_token)
@@ -193,6 +196,25 @@ async def switch_tenant(
         auth_store=auth_store,
         identity_id=ctx.identity_id,
         target_tenant_id=payload.tenant_id,
+    )
+    _set_refresh_cookie(response, refresh_token)
+    return token_res
+
+
+@router.post("/switch-role", response_model=AuthTokenResponse)
+async def switch_role(
+    payload: SwitchRoleRequest,
+    response: Response,
+    ctx: TenantContext = Depends(get_current_context),
+    session: AsyncSession = Depends(get_platform_db, scope="function"),
+    auth_store: AuthVersionStore = Depends(get_auth_store),
+) -> AuthTokenResponse:
+    token_res, refresh_token = await switch_account_role(
+        session=session,
+        auth_store=auth_store,
+        identity_id=ctx.identity_id,
+        tenant_id=ctx.tenant_id,
+        role_code=payload.role_code,
     )
     _set_refresh_cookie(response, refresh_token)
     return token_res

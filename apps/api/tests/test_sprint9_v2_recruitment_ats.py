@@ -192,7 +192,8 @@ def test_rbac_recruitment_matrix_and_ctc_redaction() -> None:
     templates = {t.code: t for t in DEFAULT_ROLE_TEMPLATES}
     assert "recruitment.approve" in templates["company_owner"].permissions
     assert "recruitment.approve" in templates["hr_head"].permissions
-    assert "recruitment.approve" in templates["dept_head"].permissions
+    assert "recruitment.create" in templates["dept_head"].permissions
+    assert "emp.create" not in templates["dept_head"].permissions
     # Per 03-rbac-permission-matrix.md L40: Finance Manager holds V (budget) = view + comp flag
     assert "recruitment.view" in templates["finance_manager"].permissions
     assert "recruitment.approve" not in templates["finance_manager"].permissions

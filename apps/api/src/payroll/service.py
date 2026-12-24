@@ -1567,7 +1567,7 @@ async def finalize_payroll_stage2(
             )
         )
     ).scalar_one_or_none()
-    company_name = entity.name if entity else "KaryaHR Organization"
+    company_name = entity.name if entity else "Organization"
 
     item_rows = list(
         (
@@ -2154,7 +2154,7 @@ async def download_my_payslip_pdf(
     ).scalar_one_or_none()
     return build_payslip_pdf_bytes(
         dict(item.payslip_snapshot_jsonb or {}),
-        company_name=tenant.name if tenant else "KaryaHR",
+        company_name=tenant.name if tenant else "Organization",
     )
 
 

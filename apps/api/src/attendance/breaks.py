@@ -26,7 +26,9 @@ from src.identity.dependencies import load_actor_grants, load_actor_reporting_se
 from src.identity.service import write_audit_log
 from src.org.models import Branch
 
-ORG_WIDE_BREAK_ROLES = frozenset({"company_owner", "company_admin", "hr_head", "hr_executive"})
+ORG_WIDE_BREAK_ROLES = frozenset(
+    {"company_owner", "company_admin", "dept_head", "hr_head", "hr_executive"}
+)
 
 
 def _duration_seconds(started_at: datetime, ended_at: datetime) -> int:

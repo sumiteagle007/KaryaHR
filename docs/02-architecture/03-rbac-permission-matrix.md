@@ -7,6 +7,9 @@
 - **Custom Role Builder (MVP 1B):** Company Owners/Admins can clone templates and customize `Module × Action` + `Data Scope`, strictly bound by the **No-Privilege-Escalation Rule**.  
 - **Sub-Second Revocation:** `auth_version` counter on `tenant_memberships` mirrored in Redis invalidates active JWTs in <1 second upon role revocation, suspension, or LWD deactivation.  
 - **Actions Legend:** `V` = View • `C` = Create • `E` = Edit • `A` = Approve • `X` = Export • `D` = Delete (Soft-Delete / Archive) • `—` = No Access  
+- **Department Head:** Same tenant-wide grant as Company Admin, with MFA, except Department Head cannot add employees. Payroll and compensation stay excluded unless Company Owner grants them.
+- **Account selection:** If one email holds more than one elevated role, sign-in asks which account to use. The chosen account scopes that session. Linking an employee record keeps an existing Company Owner role.
+- **Workspace role assignment:** Company Owner, Company Admin, HR Head, HR Executive, and Department Head can add or remove extra workspace roles on a person. Company Owner cannot be assigned here. HR Head and HR Executive can view and create custom roles such as Team Coach, Quality, Manager, or Developer.
 
 ---
 
@@ -28,26 +31,26 @@
 
 | Module / Capability | Platform Super Admin | Company Owner | Company Admin | HR Head | HR Executive | Payroll Admin | Finance Manager | Dept Head | Reporting Manager | Team Leader | Employee |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Default Data Scope** | `PLATFORM` | `TENANT_ALL` | `TENANT_ALL` | `TENANT_ALL` | `SCOPED` | `TENANT_ALL` | `TENANT_ALL` | `DEPT` | `SUB_TREE` | `DIRECT` | `SELF` |
-| **Tenant & Billing (SaaS)** | V,C,E,X *(meta)* | V,E,A,X | V,E,X | — | — | — | V,X *(invoices)* | — | — | — | — |
-| **Support Access Grant** | V *(only if granted)* | V,C,E,D | V,C,E,D | — | — | — | — | — | — | — | — |
-| **Statutory Rule Packs** | V,C,E,A *(global)* | V *(tenant override)* | V | V | — | V,E *(tenant opt-ins)* | V | — | — | — | — |
-| **Org Structure & Policies** | — | V,C,E,D | V,C,E,D | V,C,E | V | V | V | V | V *(directory)* | V *(directory)* | V *(directory)* |
-| **Roles & Workflow Builder** | — | V,C,E,D | V,C,E,D | V,C,E *(workflows)* | — | — | — | — | — | — | — |
-| **Employee Master (Non-Comp)** | — | V,C,E,X,D | V,C,E,X,D | V,C,E,A,X,D | V,C,E,X | V,X | V *(bank/PAN)* | V,X *(dept)* | V *(team)* | V *(basic)* | V,E *(permitted)* |
-| **Employee Compensation / CTC** | — | V,C,E,A,X | V *(if granted)* | V,C,E,X | — *(hidden)* | V,C,E,X | V,A,X | — *(hidden)* | — *(hidden)* | — *(hidden)* | V *(self)* |
-| **Onboarding & Assets** | — | V,C,E,A,X | V,C,E,X | V,C,E,A,X,D | V,C,E,X | V *(bank/KYC)* | V *(assets)* | V *(dept)* | V,E *(checklist)* | V *(checklist)* | V *(self)* |
-| **Recruitment / ATS *(V2)*** | — | V,A,X | V,C,E,X | V,C,E,A,X,D | V,C,E,X | — | V *(budget)* | V,C,A *(req)* | V,E *(feedback)* | V *(feedback)* | V *(referrals)* |
-| **Attendance & Shifts** | — | V,E,A,X | V,C,E,X | V,C,E,A,X | V,C,E,X | V,E *(lock)*,X | V,X | V,A,X | V,E *(roster)*,A | V,A *(regularize)* | V,C *(punch/reg)* |
-| **Leave Management** | — | V,E,A,X | V,C,E,X | V,C,E,A,X | V,C,E,X | V,X | V,X | V,A,X | V,A,X | V,A *(L1)* | V,C,D *(cancel)* |
-| **Payroll Processing & Lock** | — | V,A,X,E *(pre-disburse unlock)* | V *(if granted)* | V *(read-only)* | — | V,C,E,X *(maker)* | V,A,X *(checker)* | — | — | — | V *(own payslip)* |
+| **Default Data Scope** | `PLATFORM` | `TENANT_ALL` | `TENANT_ALL` | `TENANT_ALL` | `SCOPED` | `TENANT_ALL` | `TENANT_ALL` | `TENANT_ALL` | `SUB_TREE` | `DIRECT` | `SELF` |
+| **Tenant & Billing (SaaS)** | V,C,E,X *(meta)* | V,E,A,X | V,E,X | — | — | — | V,X *(invoices)* | V,E,X | — | — | — |
+| **Support Access Grant** | V *(only if granted)* | V,C,E,D | V,C,E,D | — | — | — | — | V,C,E,D | — | — | — |
+| **Statutory Rule Packs** | V,C,E,A *(global)* | V *(tenant override)* | V | V | — | V,E *(tenant opt-ins)* | V | V | — | — | — |
+| **Org Structure & Policies** | — | V,C,E,D | V,C,E,D | V,C,E | V | V | V | V,C,E,D | V *(directory)* | V *(directory)* | V *(directory)* |
+| **Roles & Workflow Builder** | — | V,C,E,D | V,C,E,D | V,C *(roles)*; V,C,E *(workflows)* | V,C *(roles)* | — | — | V,C,E,D | — | — | — |
+| **Employee Master (Non-Comp)** | — | V,C,E,X,D | V,C,E,X,D | V,C,E,A,X,D | V,C,E,X | V,X | V *(bank/PAN)* | V,E,X,D | V *(team)* | V *(basic)* | V,E *(permitted)* |
+| **Employee Compensation / CTC** | — | V,C,E,A,X | V *(if granted)* | V,C,E,X | — *(hidden)* | V,C,E,X | V,A,X | V *(if granted)* | — *(hidden)* | — *(hidden)* | V *(self)* |
+| **Onboarding & Assets** | — | V,C,E,A,X | V,C,E,X | V,C,E,A,X,D | V,C,E,X | V *(bank/KYC)* | V *(assets)* | V,C,E,X | V,E *(checklist)* | V *(checklist)* | V *(self)* |
+| **Recruitment / ATS *(V2)*** | — | V,A,X | V,C,E,X | V,C,E,A,X,D | V,C,E,X | — | V *(budget)* | V,C,E,X | V,E *(feedback)* | V *(feedback)* | V *(referrals)* |
+| **Attendance & Shifts** | — | V,E,A,X | V,C,E,X | V,C,E,A,X | V,C,E,X | V,E *(lock)*,X | V,X | V,C,E,X | V,E *(roster)*,A | V,A *(regularize)* | V,C *(punch/reg)* |
+| **Leave Management** | — | V,E,A,X | V,C,E,X | V,C,E,A,X | V,C,E,X | V,X | V,X | V,C,E,X | V,A,X | V,A *(L1)* | V,C,D *(cancel)* |
+| **Payroll Processing & Lock** | — | V,A,X,E *(pre-disburse unlock)* | V *(if granted)* | V *(read-only)* | — | V,C,E,X *(maker)* | V,A,X *(checker)* | V *(if granted)* | — | — | V *(own payslip)* |
 | **Statutory Returns & Tax** | — | V,X | — | V *(summary)* | — | V,C,E,X | V,A,X | — | — | — | V,C,E *(own ITD/POI)* |
-| **Expense & Reimbursement** | — | V,A,X | V,C,E *(policy)* | V,X | V | V,X *(payout)* | V,E,A,X *(verify)* | V,A,X | V,A | V,A *(L1)* | V,C,E *(draft)* |
-| **Exit Management & F&F** | — | V,A,X | V,E,X | V,C,E,A,X | V,C,E *(clearance)* | V,C,E,X *(F&F)* | V,A,X *(F&F)* | V,A | V,A *(L1)* | V *(handover)* | V,C *(resign)* |
-| **Performance *(V2/V3)*** | — | V,A,X | V,C,E *(cycles)* | V,C,E,A,X | V | V *(increments)* | V *(budget)* | V,A,X | V,E,A | V,E *(feedback)* | V,E *(self-review)* |
-| **HR Queries & Announcements** | — | V,C,E,X | V,C,E,D | V,C,E,D | V,C,E | V,E *(payroll Q)* | V,E *(tax Q)* | V *(read)* | V *(read)* | V *(read)* | V,C *(query)* |
-| **Reports & Dashboards** | V *(SaaS KPIs)* | V,X *(all)* | V,X *(all)* | V,X *(HR)* | V,X *(scoped)* | V,X *(payroll)* | V,X *(finance)* | V,X *(dept)* | V,X *(team)* | V *(team)* | V *(self)* |
-| **Audit Logs** | V *(platform)* | V,X *(tenant)* | V,X *(tenant)* | V *(HR events)* | — | V *(payroll)* | V *(finance)* | — | — | — | — |
+| **Expense & Reimbursement** | — | V,A,X | V,C,E *(policy)* | V,X | V | V,X *(payout)* | V,E,A,X *(verify)* | V,C,E *(policy)* | V,A | V,A *(L1)* | V,C,E *(draft)* |
+| **Exit Management & F&F** | — | V,A,X | V,E,X | V,C,E,A,X | V,C,E *(clearance)* | V,C,E,X *(F&F)* | V,A,X *(F&F)* | V,E,X | V,A *(L1)* | V *(handover)* | V,C *(resign)* |
+| **Performance *(V2/V3)*** | — | V,A,X | V,C,E *(cycles)* | V,C,E,A,X | V | V *(increments)* | V *(budget)* | V,C,E *(cycles)* | V,E,A | V,E *(feedback)* | V,E *(self-review)* |
+| **HR Queries & Announcements** | — | V,C,E,X | V,C,E,D | V,C,E,D | V,C,E | V,E *(payroll Q)* | V,E *(tax Q)* | V,C,E,D | V *(read)* | V *(read)* | V,C *(query)* |
+| **Reports & Dashboards** | V *(SaaS KPIs)* | V,X *(all)* | V,X *(all)* | V,X *(HR)* | V,X *(scoped)* | V,X *(payroll)* | V,X *(finance)* | V,X *(all)* | V,X *(team)* | V *(team)* | V *(self)* |
+| **Audit Logs** | V *(platform)* | V,X *(tenant)* | V,X *(tenant)* | V *(HR events)* | — | V *(payroll)* | V *(finance)* | V,X *(tenant)* | — | — | — |
 
 ---
 

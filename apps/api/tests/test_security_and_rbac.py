@@ -169,6 +169,21 @@ def test_tuple_rbac_prevents_multi_role_scope_leak() -> None:
     )
 
 
+def test_department_head_matches_company_admin_access() -> None:
+    templates = {t.code: t for t in DEFAULT_ROLE_TEMPLATES}
+    admin_tpl = templates["company_admin"]
+    dept_tpl = templates["dept_head"]
+
+    assert set(dept_tpl.permissions) == set(admin_tpl.permissions) - {"emp.create"}
+    assert dept_tpl.sensitive_flags == admin_tpl.sensitive_flags
+    assert dept_tpl.default_scope == DataScope.TENANT_ALL
+    assert dept_tpl.requires_mfa is True
+    assert "emp.create" not in dept_tpl.permissions
+    assert "emp.edit" in dept_tpl.permissions
+    assert "payroll.run.view" not in dept_tpl.permissions
+    assert "emp.compensation.view" not in dept_tpl.sensitive_flags
+
+
 def test_no_privilege_escalation_blocks_company_admin_from_payroll() -> None:
     admin_tpl = next(t for t in DEFAULT_ROLE_TEMPLATES if t.code == "company_admin")
     owner_tpl = next(t for t in DEFAULT_ROLE_TEMPLATES if t.code == "company_owner")

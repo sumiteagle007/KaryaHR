@@ -40,6 +40,11 @@ next-env.d.ts
 *.tar.gz
 *.zip
 
+# Local runtime artifacts
+var/
+uploads/
+**/selfies/
+
 # OS / Editor
 .DS_Store
 Thumbs.db

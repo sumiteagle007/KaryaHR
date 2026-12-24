@@ -12,6 +12,12 @@ class LoginRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
     tenant_slug: str | None = None
+    role_code: str | None = Field(default=None, max_length=64)
+
+
+class AccountChoice(BaseModel):
+    role_code: str
+    label: str
 
 
 class WorkspaceSummary(BaseModel):
@@ -24,16 +30,21 @@ class WorkspaceSummary(BaseModel):
 
 
 class AuthTokenResponse(BaseModel):
-    status: str  # "authenticated" | "mfa_required" | "mfa_enrollment_required" | "select_workspace"
+    status: str  # authenticated | mfa_required | mfa_enrollment_required | select_workspace | select_role
     access_token: str | None = None
     token_type: str = "bearer"  # noqa: S105
     expires_in_seconds: int = 900
     mfa_challenge_token: str | None = None
     workspaces: list[WorkspaceSummary] = []
+    accounts: list[AccountChoice] = []
 
 
 class SwitchTenantRequest(BaseModel):
     tenant_id: uuid.UUID
+
+
+class SwitchRoleRequest(BaseModel):
+    role_code: str = Field(min_length=1, max_length=64)
 
 
 class MfaVerifyRequest(BaseModel):
@@ -90,6 +101,8 @@ class AuthMeResponse(BaseModel):
     membership_id: uuid.UUID
     employee_id: uuid.UUID | None = None
     role_codes: list[str]
+    active_role: str | None = None
+    accounts: list[AccountChoice] = []
     permissions: list[str]
     sensitive_flags: list[str]
     workspaces: list[WorkspaceSummary]

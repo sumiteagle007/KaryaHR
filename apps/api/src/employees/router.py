@@ -39,7 +39,7 @@ from src.employees.service import (
     provision_employee_access,
     update_employee,
 )
-from src.identity.dependencies import get_tenant_db, require_permission
+from src.identity.dependencies import get_tenant_db, require_any_permission, require_permission
 
 router = APIRouter(prefix="/employees", tags=["Employee Management"])
 
@@ -187,7 +187,7 @@ async def post_probation_action(
 async def post_provision_employee_access(
     employee_id: uuid.UUID,
     payload: EmployeeAccessProvisionRequest,
-    ctx: TenantContext = Depends(require_permission("emp.create")),
+    ctx: TenantContext = Depends(require_any_permission("emp.create", "roles.edit")),
     session: AsyncSession = Depends(get_tenant_db, scope="function"),
     auth_store: AuthVersionStore = Depends(get_auth_store),
 ) -> EmployeeAccessProvisionResponse:

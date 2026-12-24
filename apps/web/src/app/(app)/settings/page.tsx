@@ -61,6 +61,7 @@ export default function SettingsBuildersPage() {
 
   const isCompanyOwner = Boolean(me?.role_codes.includes("company_owner"));
   const canViewRoles = Boolean(me?.permissions.includes("roles.view"));
+  const canCreateRoles = Boolean(me?.permissions.includes("roles.create"));
   const canViewWorkflows = Boolean(me?.permissions.includes("workflows.view"));
   const canManageSupport = Boolean(me?.permissions.includes("support_access.view"));
   const canOpenSettings = canViewRoles || canViewWorkflows || canManageSupport;
@@ -75,6 +76,8 @@ export default function SettingsBuildersPage() {
   const [cfKey, setCfKey] = React.useState("");
   const [cfLabel, setCfLabel] = React.useState("");
   const [cfType, setCfType] = React.useState<"text" | "number" | "date" | "dropdown">("text");
+  const [roleName, setRoleName] = React.useState("");
+  const [roleTemplate, setRoleTemplate] = React.useState("employee");
 
   const rolesQ = useQuery({
     queryKey: ["builders", "roles", me?.tenant_id],
@@ -130,6 +133,65 @@ export default function SettingsBuildersPage() {
         }),
       }),
     onSuccess: (res) => setSimResult(res),
+  });
+
+  const createRoleMut = useMutation({
+    mutationFn: () => {
+      const template = (rolesQ.data ?? []).find((role) => role.code === roleTemplate);
+      const employee = (rolesQ.data ?? []).find((role) => role.code === "employee");
+      const actorPerms = new Set(me?.permissions ?? []);
+      const ownerRestricted = new Set([
+        "emp.compensation.view",
+        "emp.compensation.create",
+        "emp.compensation.edit",
+        "emp.compensation.approve",
+        "emp.compensation.export",
+        "payroll.run.view",
+        "payroll.run.create",
+        "payroll.run.edit",
+        "payroll.run.approve",
+        "payroll.run.export",
+        "payroll.pre_disburse_unlock",
+        "statutory.view",
+        "statutory.edit",
+        "statutory.approve",
+        "statutory.export",
+      ]);
+      const source = template?.permissions?.length
+        ? template.permissions
+        : employee?.permissions ?? ["emp.view"];
+      const permissions = isCompanyOwner
+        ? source
+        : source.filter((permission) => actorPerms.has(permission) && !ownerRestricted.has(permission));
+      const code = roleName
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "_")
+        .replace(/^_+|_+$/g, "");
+      return apiFetch("/builders/roles", {
+        method: "POST",
+        token,
+        body: JSON.stringify({
+          code,
+          name: roleName.trim(),
+          requires_mfa: false,
+          permissions,
+          sensitive_flags: [],
+        }),
+      });
+    },
+    onSuccess: () => {
+      setRoleName("");
+      setRoleTemplate("employee");
+      void queryClient.invalidateQueries({ queryKey: ["builders", "roles"] });
+      pushToast({ tone: "success", title: "Workspace role created." });
+    },
+    onError: (err: unknown) => {
+      pushToast({
+        tone: "danger",
+        title: err instanceof ApiError ? err.message : "Failed to create workspace role.",
+      });
+    },
   });
 
   const createFieldMut = useMutation({
@@ -296,6 +358,73 @@ export default function SettingsBuildersPage() {
         )}
 
         {tab === "roles" && (
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            {canCreateRoles && (
+              <Card className="space-y-4 p-5">
+                <h2 className="text-[16px] font-semibold">Create Workspace Role</h2>
+                <p className="text-[12px] text-[var(--karya-text-secondary)]">
+                  Add roles such as Team Coach, Quality, Manager, or Developer. New roles start with
+                  the access of the template you choose, limited to permissions you already hold.
+                </p>
+                <Input
+                  label="Role name"
+                  placeholder="Team Coach"
+                  value={roleName}
+                  onChange={(e) => setRoleName(e.target.value)}
+                />
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="role-template" className="text-[13px] font-medium">
+                    Start from
+                  </label>
+                  <select
+                    id="role-template"
+                    value={roleTemplate}
+                    onChange={(e) => setRoleTemplate(e.target.value)}
+                    className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[14px]"
+                  >
+                    {(rolesQ.data ?? [])
+                      .filter((role) => role.code !== "company_owner")
+                      .filter((role) => {
+                        if (isCompanyOwner) return true;
+                        const actorPerms = new Set(me?.permissions ?? []);
+                        const ownerRestricted = new Set([
+                          "emp.compensation.view",
+                          "emp.compensation.create",
+                          "emp.compensation.edit",
+                          "emp.compensation.approve",
+                          "emp.compensation.export",
+                          "payroll.run.view",
+                          "payroll.run.create",
+                          "payroll.run.edit",
+                          "payroll.run.approve",
+                          "payroll.run.export",
+                          "payroll.pre_disburse_unlock",
+                          "statutory.view",
+                          "statutory.edit",
+                          "statutory.approve",
+                          "statutory.export",
+                        ]);
+                        return (
+                          role.permissions.every((permission) => actorPerms.has(permission)) &&
+                          !role.permissions.some((permission) => ownerRestricted.has(permission))
+                        );
+                      })
+                      .map((role) => (
+                        <option key={role.id} value={role.code}>
+                          {role.name}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+                <Button
+                  loading={createRoleMut.isPending}
+                  disabled={roleName.trim().length < 2}
+                  onClick={() => createRoleMut.mutate()}
+                >
+                  Create Role
+                </Button>
+              </Card>
+            )}
           <Card className="divide-y divide-[var(--karya-border-default)]">
             {(rolesQ.data ?? []).map((r) => (
               <div key={r.id} className="flex items-center justify-between px-4 py-3 text-[13px]">
@@ -314,6 +443,7 @@ export default function SettingsBuildersPage() {
               </div>
             ))}
           </Card>
+          </div>
         )}
 
         {tab === "fields" && (

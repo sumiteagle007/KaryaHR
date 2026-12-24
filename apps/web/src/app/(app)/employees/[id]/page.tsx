@@ -17,6 +17,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
 import { formatLabel } from "@/lib/format-label";
+import {
+  assignableWorkspaceRoles,
+  preservedAssignedRoles,
+  WorkspaceRoleChecklist,
+  type AssignableRole,
+} from "@/components/employees/workspace-role-checklist";
 
 interface CompHistory {
   id: string;
@@ -78,7 +84,7 @@ export default function Employee360Page() {
 
   const [accessDrawer, setAccessDrawer] = React.useState(false);
   const [accessPassword, setAccessPassword] = React.useState("");
-  const [selectedRole, setSelectedRole] = React.useState("employee");
+  const [selectedRoles, setSelectedRoles] = React.useState<string[]>(["employee"]);
   const [editOpen, setEditOpen] = React.useState(false);
   const [editCode, setEditCode] = React.useState("");
   const [editManagerId, setEditManagerId] = React.useState("");
@@ -87,7 +93,7 @@ export default function Employee360Page() {
 
   const canEditManager = Boolean(
     me?.role_codes.some((role) =>
-      ["company_owner", "company_admin", "hr_head", "hr_executive"].includes(role)
+      ["company_owner", "company_admin", "dept_head", "hr_head", "hr_executive"].includes(role)
     )
   );
   const managersQ = useQuery({
@@ -136,6 +142,15 @@ export default function Employee360Page() {
     enabled: Boolean(token && params.id),
     queryFn: () => apiFetch<EmployeeDetail>(`/employees/${params.id}`, { token }),
   });
+  const canManageAccess = Boolean(
+    me?.permissions.includes("emp.create") || me?.permissions.includes("roles.edit")
+  );
+  const rolesQ = useQuery({
+    queryKey: ["builders", "roles", me?.tenant_id],
+    enabled: Boolean(token && canManageAccess && me?.permissions.includes("roles.view")),
+    queryFn: () => apiFetch<AssignableRole[]>("/builders/roles", { token }),
+  });
+  const assignableRoles = assignableWorkspaceRoles(rolesQ.data, me?.role_codes);
 
   const reviseComp = useMutation({
     mutationFn: () =>
@@ -170,7 +185,15 @@ export default function Employee360Page() {
         token,
         body: JSON.stringify({
           password: accessPassword.trim() || null,
-          role_codes: Array.from(new Set(["employee", selectedRole])),
+          role_codes: Array.from(
+            new Set([
+              "employee",
+              ...selectedRoles.filter((code) => code !== "company_owner"),
+              ...preservedAssignedRoles(detailQ.data?.assigned_roles, me?.role_codes).filter(
+                (code) => code !== "company_owner"
+              ),
+            ])
+          ),
         }),
       }),
     onSuccess: () => {
@@ -224,9 +247,6 @@ export default function Employee360Page() {
   const emp = detailQ.data;
   const canViewComp = emp.compensation_history !== null;
   const canCreateComp = Boolean(me?.permissions.includes("emp.compensation.create"));
-  const canManageAccess = Boolean(
-    me?.permissions.includes("emp.create") || me?.permissions.includes("roles.edit")
-  );
 
   const tabs = [
     { id: "overview", label: "Overview & Job" },
@@ -277,9 +297,10 @@ export default function Employee360Page() {
               <Button
                 variant="outline"
                 onClick={() => {
-                  const primary =
-                    (emp.assigned_roles || []).find((r) => r !== "employee") ?? "employee";
-                  setSelectedRole(primary);
+                  const current = Array.from(
+                    new Set(["employee", ...(emp.assigned_roles || [])])
+                  );
+                  setSelectedRoles(current);
                   setAccessDrawer(true);
                 }}
               >
@@ -434,7 +455,6 @@ export default function Employee360Page() {
           {canEditManager ? (
             <SearchableSelect
               label="Reporting Manager"
-              required={!emp.assigned_roles.includes("company_owner")}
               value={editManagerId}
               placeholder="Search employee"
               options={(managersQ.data ?? [])
@@ -546,32 +566,17 @@ export default function Employee360Page() {
             value={accessPassword}
             onChange={(e) => setAccessPassword(e.target.value)}
           />
-          <div className="flex flex-col gap-1.5">
-            <label className="text-[13px] font-medium">Primary Workspace Role</label>
-            <select
-              aria-label="Primary Workspace Role"
-              value={selectedRole}
-              onChange={(e) => setSelectedRole(e.target.value)}
-              className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[14px]"
-            >
-              <option value="employee">Employee (ESS)</option>
-              <option value="team_leader">Team Leader (Direct Reports)</option>
-              <option value="reporting_manager">Reporting Manager (Subtree)</option>
-              <option value="dept_head">Department Head</option>
-              <option value="hr_executive">HR Executive (Scoped)</option>
-              <option value="hr_head">HR Head</option>
-              {me?.role_codes.includes("company_owner") && (
-                <>
-                  <option value="payroll_admin">Payroll Administrator</option>
-                  <option value="finance_manager">Finance Manager</option>
-                  <option value="company_admin">Company Admin</option>
-                </>
-              )}
-            </select>
+          <WorkspaceRoleChecklist
+            roles={assignableRoles}
+            selected={selectedRoles}
+            locked={(emp.assigned_roles || []).includes("company_owner") ? ["company_owner"] : []}
+            onChange={setSelectedRoles}
+          />
+          {(emp.assigned_roles || []).includes("company_owner") && (
             <p className="text-[12px] text-[var(--karya-text-muted)]">
-              Baseline Employee (ESS) access is automatically retained alongside elevated roles.
+              Company Owner stays assigned and cannot be added or removed here.
             </p>
-          </div>
+          )}
           <div className="flex justify-end gap-2 pt-3">
             <Button variant="outline" onClick={() => setAccessDrawer(false)}>Cancel</Button>
             <Button type="submit" loading={provisionAccessMut.isPending}>

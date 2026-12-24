@@ -65,7 +65,7 @@ async def render_payslip_chunk(
                     )
                 )
             ).scalar_one_or_none()
-            company_name = entity.name if entity else "KaryaHR Organization"
+            company_name = entity.name if entity else "Organization"
             rows = (
                 await session.execute(
                     select(PayrollItem, Employee)

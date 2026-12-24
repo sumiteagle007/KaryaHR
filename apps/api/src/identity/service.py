@@ -33,6 +33,7 @@ from src.core.security import (
 )
 from src.identity.models import AuditLog, Identity, Role, TenantMembership, UserRoleAssignment
 from src.identity.schemas import (
+    AccountChoice,
     AuthMeResponse,
     AuthTokenResponse,
     ForgotPasswordResponse,
@@ -49,6 +50,70 @@ logger = logging.getLogger(__name__)
 AUTH_MAX_FAILED_ATTEMPTS = 5
 AUTH_LOCKOUT_WINDOW_SECONDS = 300
 MFA_PENDING_TTL_SECONDS = 600
+
+ACCOUNT_ROLE_ORDER = (
+    "company_owner",
+    "company_admin",
+    "hr_head",
+    "hr_executive",
+    "payroll_admin",
+    "finance_manager",
+    "dept_head",
+    "reporting_manager",
+    "team_leader",
+    "employee",
+)
+ACCOUNT_LABELS = {
+    "company_owner": "Owner",
+    "company_admin": "Admin",
+    "hr_head": "HR Head",
+    "hr_executive": "HR Executive",
+    "payroll_admin": "Payroll Admin",
+    "finance_manager": "Finance Manager",
+    "dept_head": "Department Head",
+    "reporting_manager": "Manager",
+    "team_leader": "Team Lead",
+    "employee": "Employee",
+}
+
+
+def selectable_account_roles(role_codes: list[str]) -> list[str]:
+    """Return the sign-in accounts for a membership. Elevated roles are separate accounts."""
+    present = {code.strip().lower() for code in role_codes if code and code.strip()}
+    elevated = [code for code in ACCOUNT_ROLE_ORDER if code != "employee" and code in present]
+    for code in sorted(present):
+        if code != "employee" and code not in elevated:
+            elevated.append(code)
+    if elevated:
+        return elevated
+    if "employee" in present:
+        return ["employee"]
+    return sorted(present)
+
+
+def account_choices(role_codes: list[str]) -> list[AccountChoice]:
+    return [
+        AccountChoice(
+            role_code=code,
+            label=ACCOUNT_LABELS.get(code, code.replace("_", " ").title()),
+        )
+        for code in selectable_account_roles(role_codes)
+    ]
+
+
+def resolve_requested_role(role_codes: list[str], requested: str | None) -> str | None:
+    """Return the chosen account, or None when the caller must pick among several."""
+    accounts = selectable_account_roles(role_codes)
+    if requested:
+        wanted = requested.strip().lower()
+        if wanted not in accounts:
+            raise ForbiddenError("You do not have access to that account.", code="ACCOUNT_NOT_FOUND")
+        return wanted
+    if len(accounts) > 1:
+        return None
+    if len(accounts) == 1:
+        return accounts[0]
+    return None
 
 
 async def _load_workspaces_for_identity(
@@ -103,6 +168,7 @@ async def _issue_tokens_for_workspace(
     auth_store: AuthVersionStore,
     identity: Identity,
     workspace: WorkspaceSummary,
+    active_role: str | None = None,
 ) -> tuple[AuthTokenResponse, str]:
     await activate_tenant_rls(session, tenant_id=workspace.tenant_id)
     membership = (
@@ -128,6 +194,7 @@ async def _issue_tokens_for_workspace(
         tenant_id=workspace.tenant_id,
         membership_id=membership.id,
         auth_version=membership.auth_version,
+        active_role=active_role,
     )
     refresh_token = create_refresh_token(
         identity_id=identity.id,
@@ -135,6 +202,7 @@ async def _issue_tokens_for_workspace(
         membership_id=membership.id,
         auth_version=membership.auth_version,
         jti=refresh_jti,
+        active_role=active_role,
     )
     identity.last_login_at = datetime.now(UTC)
 
@@ -156,6 +224,7 @@ async def login_with_password(
     email: str,
     password: str,
     tenant_slug: str | None,
+    role_code: str | None = None,
     client_ip: str = "unknown",
 ) -> tuple[AuthTokenResponse, str | None]:
     """Authenticate against global identities, enforce brute-force 429 & MFA, and return workspace/JWT."""
@@ -207,10 +276,24 @@ async def login_with_password(
             None,
         )
 
+    active_role = resolve_requested_role(selected.role_codes, role_code)
+    if active_role is None and len(selectable_account_roles(selected.role_codes)) > 1:
+        return (
+            AuthTokenResponse(
+                status="select_role",
+                workspaces=[selected],
+                accounts=account_choices(selected.role_codes),
+            ),
+            None,
+        )
+
     mfa_required = identity.mfa_enabled or selected.requires_mfa
     if mfa_required:
         challenge = await _issue_bound_mfa_challenge(
-            auth_store, identity_id=identity.id, tenant_id=selected.tenant_id
+            auth_store,
+            identity_id=identity.id,
+            tenant_id=selected.tenant_id,
+            active_role=active_role,
         )
         if not identity.mfa_enabled or not identity.mfa_secret_enc:
             # A new password sign-in restarts enrollment so a leftover setup cannot lock the account.
@@ -237,6 +320,7 @@ async def login_with_password(
         auth_store=auth_store,
         identity=identity,
         workspace=selected,
+        active_role=active_role,
     )
 
 
@@ -247,7 +331,7 @@ async def verify_mfa_challenge(
     challenge_token: str,
     code: str,
     client_ip: str = "unknown",
-) -> tuple[AuthTokenResponse, str]:
+) -> tuple[AuthTokenResponse, str | None]:
     identity_id = await assert_current_mfa_challenge(auth_store, challenge_token)
     payload = decode_token(challenge_token, expected_type="mfa_challenge")
     rl_bucket = f"{client_ip}:{identity_id}"
@@ -283,11 +367,27 @@ async def verify_mfa_challenge(
     if selected is None:
         raise ForbiddenError("Workspace membership is no longer active.")
 
+    role_raw = payload.get("role")
+    active_role = resolve_requested_role(
+        selected.role_codes,
+        str(role_raw) if role_raw else None,
+    )
+    if active_role is None and len(selectable_account_roles(selected.role_codes)) > 1:
+        return (
+            AuthTokenResponse(
+                status="select_role",
+                workspaces=[selected],
+                accounts=account_choices(selected.role_codes),
+            ),
+            None,
+        )
+
     return await _issue_tokens_for_workspace(
         session=session,
         auth_store=auth_store,
         identity=identity,
         workspace=selected,
+        active_role=active_role,
     )
 
 
@@ -296,8 +396,13 @@ async def _issue_bound_mfa_challenge(
     *,
     identity_id: uuid.UUID,
     tenant_id: uuid.UUID | None,
+    active_role: str | None = None,
 ) -> str:
-    challenge = create_mfa_challenge_token(identity_id=identity_id, tenant_id=tenant_id)
+    challenge = create_mfa_challenge_token(
+        identity_id=identity_id,
+        tenant_id=tenant_id,
+        active_role=active_role,
+    )
     payload = decode_token(challenge, expected_type="mfa_challenge")
     await auth_store.store_mfa_challenge_jti(identity_id, str(payload["jti"]), ttl_seconds=300)
     return challenge
@@ -568,11 +673,39 @@ async def switch_tenant_workspace(
             None,
         )
 
+    role_raw = None
+    active_role = resolve_requested_role(selected.role_codes, role_raw)
     return await _issue_tokens_for_workspace(
         session=session,
         auth_store=auth_store,
         identity=identity,
         workspace=selected,
+        active_role=active_role if len(selectable_account_roles(selected.role_codes)) == 1 else None,
+    )
+
+
+async def switch_account_role(
+    *,
+    session: AsyncSession,
+    auth_store: AuthVersionStore,
+    identity_id: uuid.UUID,
+    tenant_id: uuid.UUID,
+    role_code: str,
+) -> tuple[AuthTokenResponse, str]:
+    identity = (await session.execute(select(Identity).where(Identity.id == identity_id))).scalar_one()
+    workspaces = await _load_workspaces_for_identity(session, identity_id)
+    selected = next((w for w in workspaces if w.tenant_id == tenant_id), None)
+    if selected is None:
+        raise ForbiddenError("You do not have access to the selected workspace.")
+    active_role = resolve_requested_role(selected.role_codes, role_code)
+    if active_role is None:
+        raise ForbiddenError("Choose which account to use.", code="ACCOUNT_REQUIRED")
+    return await _issue_tokens_for_workspace(
+        session=session,
+        auth_store=auth_store,
+        identity=identity,
+        workspace=selected,
+        active_role=active_role,
     )
 
 
@@ -610,11 +743,21 @@ async def refresh_session(
     if membership is None or membership.status != "active" or membership.auth_version != token_av:
         raise UnauthorizedError("Refresh session expired or revoked.", code="REFRESH_REVOKED")
 
+    role_raw = payload.get("role")
+    requested = str(role_raw) if role_raw else None
+    accounts = selectable_account_roles(selected.role_codes)
+    if requested and requested.strip().lower() not in accounts:
+        requested = accounts[0] if len(accounts) == 1 else None
+    active_role = resolve_requested_role(selected.role_codes, requested)
+    if active_role is None and len(accounts) > 1 and requested is None and payload.get("role"):
+        raise UnauthorizedError("This account is no longer available. Please sign in again.")
+
     return await _issue_tokens_for_workspace(
         session=session,
         auth_store=auth_store,
         identity=identity,
         workspace=selected,
+        active_role=active_role if (requested or len(accounts) == 1) else None,
     )
 
 
@@ -647,6 +790,29 @@ async def build_auth_me(
         role_codes.append(g.role_code)
         perms.update(g.permissions)
         flags.update(g.sensitive_flags)
+
+    assigned_role_codes = list(
+        (
+            await tenant_session.execute(
+                select(Role.code)
+                .join(
+                    UserRoleAssignment,
+                    (UserRoleAssignment.role_id == Role.id)
+                    & (UserRoleAssignment.tenant_id == Role.tenant_id),
+                )
+                .where(
+                    UserRoleAssignment.tenant_id == ctx.tenant_id,
+                    UserRoleAssignment.membership_id == ctx.membership_id,
+                    UserRoleAssignment.deleted_at.is_(None),
+                    Role.deleted_at.is_(None),
+                )
+            )
+        ).scalars().all()
+    )
+    accounts = account_choices(assigned_role_codes)
+    active_role = ctx.active_role
+    if active_role is None and len(accounts) == 1:
+        active_role = accounts[0].role_code
 
     linked_emp_id = (
         await tenant_session.execute(
@@ -766,6 +932,8 @@ async def build_auth_me(
         membership_id=ctx.membership_id,
         employee_id=linked_emp_id,
         role_codes=role_codes,
+        active_role=active_role,
+        accounts=accounts,
         permissions=sorted(perms),
         sensitive_flags=sorted(flags),
         workspaces=[

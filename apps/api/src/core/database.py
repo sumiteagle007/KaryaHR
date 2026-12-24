@@ -28,6 +28,7 @@ class TenantContext:
     membership_id: uuid.UUID
     auth_version: int
     support_grant_id: uuid.UUID | None = None
+    active_role: str | None = None
 
 
 _engine: AsyncEngine | None = None

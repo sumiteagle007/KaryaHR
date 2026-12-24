@@ -46,28 +46,45 @@ export function SearchableSelect({
           </span>
         )}
       </label>
-      <input
-        value={open ? query : selected?.label ?? ""}
-        placeholder={placeholder}
-        required={required && !value}
-        disabled={disabled}
-        aria-label={label}
-        onFocus={() => {
-          setOpen(true);
-          setQuery("");
-        }}
-        onChange={(event) => {
-          setQuery(event.target.value);
-          setOpen(true);
-        }}
-        onBlur={() => {
-          window.setTimeout(() => setOpen(false), 120);
-        }}
-        className={cn(
-          "h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[14px]",
-          disabled && "opacity-60"
+      <div className="relative w-full">
+        <input
+          value={open ? query : selected?.label ?? ""}
+          placeholder={placeholder}
+          required={required && !value}
+          disabled={disabled}
+          aria-label={label}
+          onFocus={() => {
+            setOpen(true);
+            setQuery("");
+          }}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setOpen(true);
+          }}
+          onBlur={() => {
+            window.setTimeout(() => setOpen(false), 120);
+          }}
+          className={cn(
+            "h-10 w-full rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[14px]",
+            disabled && "opacity-60",
+            !required && value && "pr-16"
+          )}
+        />
+        {!required && value && !disabled && (
+          <button
+            type="button"
+            className="absolute right-2 top-1/2 -translate-y-1/2 text-[12px] text-[var(--karya-text-secondary)]"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => {
+              onChange("");
+              setQuery("");
+              setOpen(false);
+            }}
+          >
+            Clear
+          </button>
         )}
-      />
+      </div>
       {open && !disabled && (
         <ul className="absolute top-full z-20 mt-1 max-h-48 w-full overflow-y-auto rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] shadow-sm">
           {filtered.length === 0 ? (
