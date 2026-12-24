@@ -25,6 +25,7 @@ from src.onboarding.router import router as onboarding_router
 from src.org.router import router as org_router
 from src.payroll.router import router as payroll_router
 from src.performance.router import router as performance_router
+from src.platform.console_router import router as platform_console_router
 from src.platform.router import router as platform_router
 from src.production.router import router as production_router
 from src.recruitment.router import router as recruitment_router
@@ -71,6 +72,7 @@ def create_app() -> FastAPI:
 
     app.include_router(identity_router, prefix=settings.api_v1_prefix)
     app.include_router(platform_router, prefix=settings.api_v1_prefix)
+    app.include_router(platform_console_router, prefix=settings.api_v1_prefix)
     app.include_router(org_router, prefix=settings.api_v1_prefix)
     app.include_router(employees_router, prefix=settings.api_v1_prefix)
     app.include_router(workflows_router, prefix=settings.api_v1_prefix)

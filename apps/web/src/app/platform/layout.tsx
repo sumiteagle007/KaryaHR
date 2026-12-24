@@ -1,0 +1,118 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
+import { apiFetch } from "@/lib/api-client";
+import { readAccessTokenType, useAuth } from "@/lib/auth-context";
+import { KaryaLogo } from "@/components/brand/logo";
+import { Button } from "@/components/ui/button";
+
+interface PlatformSession {
+  identity_id: string;
+  email: string;
+  full_name: string;
+  mfa_enabled: boolean;
+}
+
+const NAV = [
+  { href: "/platform", label: "Overview" },
+  { href: "/platform/workspaces", label: "Workspaces" },
+  { href: "/platform/activity", label: "Activity" },
+];
+
+export default function PlatformLayout({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const { token, isLoading, logout } = useAuth();
+
+  React.useEffect(() => {
+    document.title = "KaryaHR Platform Console";
+  }, []);
+
+  React.useEffect(() => {
+    if (isLoading) return;
+    if (!token) {
+      router.replace("/login");
+      return;
+    }
+    if (readAccessTokenType(token) !== "platform_access") {
+      router.replace("/dashboard");
+    }
+  }, [isLoading, token, router]);
+
+  const sessionQ = useQuery({
+    queryKey: ["platform", "session", token],
+    enabled: Boolean(token) && readAccessTokenType(token) === "platform_access",
+    queryFn: () => apiFetch<PlatformSession>("/platform/console/session", { token }),
+    retry: false,
+  });
+
+  React.useEffect(() => {
+    if (sessionQ.isError) {
+      router.replace("/login");
+    }
+  }, [sessionQ.isError, router]);
+
+  if (isLoading || !token || readAccessTokenType(token) !== "platform_access" || sessionQ.isLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[var(--karya-bg-canvas)] text-[var(--karya-text-secondary)]">
+        Opening KaryaHR Platform Console…
+      </div>
+    );
+  }
+
+  if (!sessionQ.data) {
+    return null;
+  }
+
+  return (
+    <div className="min-h-screen bg-[var(--karya-bg-canvas)] text-[var(--karya-text-primary)]">
+      <header className="border-b border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)]">
+        <div className="mx-auto flex max-w-[1440px] items-center gap-4 px-4 py-3 md:px-6">
+          <KaryaLogo href="/platform" className="h-8" />
+          <div className="min-w-0">
+            <p className="text-[13px] font-semibold">Platform Console</p>
+            <p className="truncate text-[12px] text-[var(--karya-text-muted)]">
+              {sessionQ.data.full_name} · {sessionQ.data.email}
+            </p>
+          </div>
+          <nav className="ml-auto hidden items-center gap-1 md:flex" aria-label="Platform Console">
+            {NAV.map((item) => {
+              const active = pathname === item.href || (item.href !== "/platform" && pathname.startsWith(item.href));
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={`rounded-lg px-3 py-2 text-[13px] font-medium ${
+                    active
+                      ? "bg-[var(--karya-brand-soft)] text-[var(--karya-brand)]"
+                      : "text-[var(--karya-text-secondary)] hover:bg-[var(--karya-bg-subtle)]"
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
+          </nav>
+          <Button variant="outline" size="sm" onClick={() => void logout()}>
+            Sign out
+          </Button>
+        </div>
+        <nav className="flex gap-1 overflow-x-auto px-4 pb-3 md:hidden" aria-label="Platform Console mobile">
+          {NAV.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className="rounded-lg px-3 py-2 text-[13px] font-medium text-[var(--karya-text-secondary)]"
+            >
+              {item.label}
+            </Link>
+          ))}
+        </nav>
+      </header>
+      <main className="mx-auto w-full max-w-[1440px] p-4 md:p-6">{children}</main>
+    </div>
+  );
+}

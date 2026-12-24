@@ -41,6 +41,7 @@ def _identity(*, mfa_enabled: bool = False) -> SimpleNamespace:
         mfa_enabled=mfa_enabled,
         mfa_secret_enc=None,
         deleted_at=None,
+        is_platform_admin=False,
     )
 
 
@@ -106,7 +107,12 @@ async def test_new_sign_in_restarts_mfa_enrollment(monkeypatch: pytest.MonkeyPat
     async def _workspaces(_session: object, _identity_id: uuid.UUID) -> list[WorkspaceSummary]:
         return [workspace]
 
+    async def _not_locked(*_args: object, **_kwargs: object) -> bool:
+        return False
+
     monkeypatch.setattr(service, "_load_workspaces_for_identity", _workspaces)
+    monkeypatch.setattr(service, "_requested_workspace_is_locked", _not_locked)
+    monkeypatch.setattr(service, "_identity_has_locked_workspace", _not_locked)
 
     first_login, _ = await login_with_password(
         session=session,  # type: ignore[arg-type]

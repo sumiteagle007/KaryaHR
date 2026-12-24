@@ -44,6 +44,9 @@ GLOBAL_NON_RLS_TABLES: frozenset[str] = frozenset(
         "subscription_plans",
         "subscriptions",
         "support_access_grants",
+        "platform_access_locks",
+        "platform_workspace_deletions",
+        "platform_audit_logs",
         "statutory_rule_packs",
         "statutory_rule_versions",
     }

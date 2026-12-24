@@ -37,6 +37,8 @@ class AuthTokenResponse(BaseModel):
     mfa_challenge_token: str | None = None
     workspaces: list[WorkspaceSummary] = []
     accounts: list[AccountChoice] = []
+    session_scope: str = "workspace"
+    is_platform_admin: bool = False
 
 
 class SwitchTenantRequest(BaseModel):
@@ -108,3 +110,4 @@ class AuthMeResponse(BaseModel):
     workspaces: list[WorkspaceSummary]
     setup_checklist: list[SetupChecklistItem]
     server_time_utc: datetime
+    is_platform_admin: bool = False

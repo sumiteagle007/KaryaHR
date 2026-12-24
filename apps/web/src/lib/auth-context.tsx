@@ -55,6 +55,21 @@ export interface AuthMe {
   workspaces: WorkspaceSummary[];
   setup_checklist: SetupChecklistItem[];
   server_time_utc: string;
+  is_platform_admin?: boolean;
+}
+
+export function readAccessTokenType(token: string | null): string | null {
+  if (!token) return null;
+  try {
+    const payload = token.split(".")[1];
+    if (!payload) return null;
+    const normalized = payload.replace(/-/g, "+").replace(/_/g, "/");
+    const padded = normalized + "=".repeat((4 - (normalized.length % 4)) % 4);
+    const claims = JSON.parse(atob(padded)) as { type?: unknown };
+    return typeof claims.type === "string" ? claims.type : null;
+  } catch {
+    return null;
+  }
 }
 
 interface AuthContextValue {
@@ -185,7 +200,7 @@ function AuthStateProvider({ children }: { children: React.ReactNode }) {
 
   const meQuery = useQuery({
     queryKey: ["auth", "me", token],
-    enabled: hydrated && Boolean(token),
+    enabled: hydrated && Boolean(token) && readAccessTokenType(token) !== "platform_access",
     queryFn: () => apiFetch<AuthMe>("/auth/me", { token }),
   });
 

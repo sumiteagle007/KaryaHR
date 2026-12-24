@@ -8,7 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { ShieldAlert } from "lucide-react";
 import { apiFetch, ApiError } from "@/lib/api-client";
-import { useAuth, type WorkspaceSummary } from "@/lib/auth-context";
+import { readAccessTokenType, useAuth, type WorkspaceSummary } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -39,6 +39,8 @@ interface LoginResponse {
   mfa_challenge_token?: string;
   workspaces: WorkspaceSummary[];
   accounts?: AccountChoice[];
+  session_scope?: "workspace" | "platform";
+  is_platform_admin?: boolean;
 }
 
 export default function LoginPage() {
@@ -48,7 +50,7 @@ export default function LoginPage() {
 
   React.useEffect(() => {
     if (!isLoading && token) {
-      router.replace("/dashboard");
+      router.replace(readAccessTokenType(token) === "platform_access" ? "/platform" : "/dashboard");
     }
   }, [isLoading, token, router]);
 
@@ -89,7 +91,7 @@ export default function LoginPage() {
   const handleAuthResult = async (res: LoginResponse) => {
     if (res.status === "authenticated" && res.access_token) {
       setToken(res.access_token);
-      router.replace("/dashboard");
+      router.replace(res.session_scope === "platform" ? "/platform" : "/dashboard");
       return;
     }
     setChallengeToken(res.mfa_challenge_token ?? null);

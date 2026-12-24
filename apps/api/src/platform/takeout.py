@@ -82,14 +82,18 @@ def assemble_takeout_zip_archive(
 async def export_tenant_data_takeout_zip(
     session: AsyncSession,
     ctx: TenantContext,
+    *,
+    skip_owner_check: bool = False,
+    record_export_job: bool = True,
 ) -> tuple[bytes, str]:
     """Export complete tenant workspace takeout ZIP (Company Owner only, FORCE RLS isolated)."""
-    grants = await load_actor_grants(session, ctx)
-    if not any(g.role_code == "company_owner" for g in grants):
-        raise ForbiddenError(
-            "Only a Company Owner may generate a full Tenant Data Takeout ZIP export.",
-            code="OWNER_REQUIRED_FOR_TAKEOUT",
-        )
+    if not skip_owner_check:
+        grants = await load_actor_grants(session, ctx)
+        if not any(g.role_code == "company_owner" for g in grants):
+            raise ForbiddenError(
+                "Only a Company Owner may generate a full Tenant Data Takeout ZIP export.",
+                code="OWNER_REQUIRED_FOR_TAKEOUT",
+            )
 
     tenant = (
         await session.execute(select(Tenant).where(Tenant.id == ctx.tenant_id))
@@ -342,17 +346,18 @@ async def export_tenant_data_takeout_zip(
     )
 
     filename = f"karyahr_takeout_{tenant_slug}_{now.strftime('%Y%m%d')}.zip"
-    session.add(
-        AsyncExportJob(
-            tenant_id=ctx.tenant_id,
-            requested_by_membership_id=ctx.membership_id,
-            job_type="tenant_data_takeout_zip",
-            filters_jsonb={"file_count": len(files_map) + 1, "bytes": len(zip_bytes)},
-            status="completed",
-            s3_key=f"tenants/{ctx.tenant_id}/exports/{filename}",
-            expires_at=now + timedelta(hours=24),
+    if record_export_job:
+        session.add(
+            AsyncExportJob(
+                tenant_id=ctx.tenant_id,
+                requested_by_membership_id=ctx.membership_id,
+                job_type="tenant_data_takeout_zip",
+                filters_jsonb={"file_count": len(files_map) + 1, "bytes": len(zip_bytes)},
+                status="completed",
+                s3_key=f"tenants/{ctx.tenant_id}/exports/{filename}",
+                expires_at=now + timedelta(hours=24),
+            )
         )
-    )
     await write_audit_log(
         session=session,
         tenant_id=ctx.tenant_id,

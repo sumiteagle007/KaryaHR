@@ -280,7 +280,7 @@ def test_sprint12_alembic_ddl_and_force_rls_parity() -> None:
 
     orm_tables = set(Base.metadata.tables.keys())
     assert orm_tables == ddl_tables, f"ORM vs DDL mismatch: {orm_tables ^ ddl_tables}"
-    assert len(orm_tables) == 101
+    assert len(orm_tables) == 104
 
     for sprint12_table in (
         "accounting_ledger_mappings",

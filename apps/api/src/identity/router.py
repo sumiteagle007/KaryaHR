@@ -249,7 +249,11 @@ async def logout(
             payload = decode_token(karyahr_refresh_token, expected_type="refresh")
             await auth_store.revoke_refresh_jti(str(payload["jti"]))
         except UnauthorizedError:
-            pass
+            try:
+                payload = decode_token(karyahr_refresh_token, expected_type="platform_refresh")
+                await auth_store.revoke_refresh_jti(str(payload["jti"]))
+            except UnauthorizedError:
+                pass
     response.delete_cookie(
         key=_REFRESH_COOKIE_NAME,
         path="/api/v1/auth",
