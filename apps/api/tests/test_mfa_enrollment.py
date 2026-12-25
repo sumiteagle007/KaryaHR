@@ -42,6 +42,7 @@ def _identity(*, mfa_enabled: bool = False) -> SimpleNamespace:
         mfa_secret_enc=None,
         deleted_at=None,
         is_platform_admin=False,
+        must_change_password=False,
     )
 
 

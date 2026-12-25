@@ -73,6 +73,7 @@ def test_health_and_openapi_contract_includes_phase14_endpoints() -> None:
     assert "/api/v1/employees/{employee_id}/provision-access" in paths
     assert "/api/v1/auth/forgot-password" in paths
     assert "/api/v1/auth/reset-password" in paths
+    assert "/api/v1/auth/change-temporary-password" in paths
     assert len(paths) >= 182
 
 
