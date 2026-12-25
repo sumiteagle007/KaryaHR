@@ -30,7 +30,7 @@ class WorkspaceSummary(BaseModel):
 
 
 class AuthTokenResponse(BaseModel):
-    status: str  # authenticated | mfa_required | mfa_enrollment_required | select_workspace | select_role
+    status: str  # authenticated | mfa_required | mfa_enrollment_required | password_change_required
     access_token: str | None = None
     token_type: str = "bearer"  # noqa: S105
     expires_in_seconds: int = 900
@@ -81,6 +81,12 @@ class ForgotPasswordResponse(BaseModel):
 class ResetPasswordRequest(BaseModel):
     email: EmailStr
     reset_token: str = Field(min_length=6, max_length=128)
+    new_password: str = Field(min_length=10, max_length=128)
+
+
+class ChangeTemporaryPasswordRequest(BaseModel):
+    email: EmailStr
+    current_password: str = Field(min_length=8, max_length=128)
     new_password: str = Field(min_length=10, max_length=128)
 
 

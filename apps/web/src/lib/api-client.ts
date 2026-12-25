@@ -154,7 +154,8 @@ export async function apiFetch<T>(
     !path.startsWith("/auth/refresh") &&
     !path.startsWith("/auth/mfa") &&
     !path.startsWith("/auth/forgot-password") &&
-    !path.startsWith("/auth/reset-password")
+    !path.startsWith("/auth/reset-password") &&
+    !path.startsWith("/auth/change-temporary-password")
   ) {
     const outcome = await refreshAccessToken();
     if (outcome.status === "refreshed") {

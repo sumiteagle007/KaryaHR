@@ -18,6 +18,7 @@ from src.identity.dependencies import (
 from src.identity.schemas import (
     AuthMeResponse,
     AuthTokenResponse,
+    ChangeTemporaryPasswordRequest,
     ForgotPasswordRequest,
     ForgotPasswordResponse,
     LoginRequest,
@@ -32,6 +33,7 @@ from src.identity.schemas import (
 from src.identity.service import (
     assert_current_mfa_challenge,
     build_auth_me,
+    change_temporary_password,
     confirm_mfa_setup,
     login_with_password,
     refresh_session,
@@ -122,6 +124,23 @@ async def forgot_password(
         session=session,
         auth_store=auth_store,
         email=payload.email,
+        client_ip=_extract_client_ip(request),
+    )
+
+
+@router.post("/change-temporary-password")
+async def change_required_password(
+    payload: ChangeTemporaryPasswordRequest,
+    request: Request,
+    session: AsyncSession = Depends(get_platform_db, scope="function"),
+    auth_store: AuthVersionStore = Depends(get_auth_store),
+) -> dict[str, str]:
+    return await change_temporary_password(
+        session=session,
+        auth_store=auth_store,
+        email=payload.email,
+        current_password=payload.current_password,
+        new_password=payload.new_password,
         client_ip=_extract_client_ip(request),
     )
 

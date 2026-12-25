@@ -33,6 +33,7 @@ interface LoginResponse {
     | "authenticated"
     | "mfa_required"
     | "mfa_enrollment_required"
+    | "password_change_required"
     | "select_workspace"
     | "select_role";
   access_token?: string;
@@ -62,6 +63,7 @@ export default function LoginPage() {
     | "enroll_mfa"
     | "forgot_password"
     | "reset_password"
+    | "change_password"
   >("credentials");
   const [challengeToken, setChallengeToken] = React.useState<string | null>(null);
   const [workspaces, setWorkspaces] = React.useState<WorkspaceSummary[]>([]);
@@ -78,6 +80,9 @@ export default function LoginPage() {
   const [newPassword, setNewPassword] = React.useState("");
   const [resetNotice, setResetNotice] = React.useState<string | null>(null);
   const [resetBusy, setResetBusy] = React.useState(false);
+  const [pendingEmail, setPendingEmail] = React.useState("");
+  const [pendingPassword, setPendingPassword] = React.useState("");
+  const [changedPassword, setChangedPassword] = React.useState("");
 
   const {
     register,
@@ -113,6 +118,10 @@ export default function LoginPage() {
       setStep("mfa");
       return;
     }
+    if (res.status === "password_change_required") {
+      setStep("change_password");
+      return;
+    }
     if (res.status === "mfa_enrollment_required" && res.mfa_challenge_token) {
       const setup = await apiFetch<{ secret: string; otpauth_uri: string }>(
         `/auth/mfa/setup?mfa_challenge_token=${encodeURIComponent(res.mfa_challenge_token)}`,
@@ -135,6 +144,8 @@ export default function LoginPage() {
           tenant_slug: values.tenant_slug?.trim() || undefined,
         }),
       });
+      setPendingEmail(values.email);
+      setPendingPassword(values.password);
       await handleAuthResult(res);
     } catch (err) {
       const msg = err instanceof ApiError ? err.message : "Unable to sign in right now.";
@@ -239,6 +250,42 @@ export default function LoginPage() {
       setStep("reset_password");
     } catch (err) {
       setServerError(err instanceof ApiError ? err.message : "Unable to request password reset.");
+    } finally {
+      setResetBusy(false);
+    }
+  };
+
+  const onChangeTemporaryPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setServerError(null);
+    setResetBusy(true);
+    try {
+      await apiFetch("/auth/change-temporary-password", {
+        method: "POST",
+        body: JSON.stringify({
+          email: pendingEmail.trim(),
+          current_password: pendingPassword,
+          new_password: changedPassword,
+        }),
+      });
+      const res = await apiFetch<LoginResponse>("/auth/login", {
+        method: "POST",
+        body: JSON.stringify({
+          email: pendingEmail.trim(),
+          password: changedPassword,
+          tenant_slug: getValues("tenant_slug")?.trim() || undefined,
+        }),
+      });
+      setPendingPassword(changedPassword);
+      setChangedPassword("");
+      pushToast({
+        tone: "success",
+        title: "Password updated",
+        description: "Continue signing in with your new password.",
+      });
+      await handleAuthResult(res);
+    } catch (err) {
+      setServerError(err instanceof ApiError ? err.message : "Unable to update password.");
     } finally {
       setResetBusy(false);
     }
@@ -432,6 +479,28 @@ export default function LoginPage() {
                   Sign in again to start over
                 </button>
               )}
+            </form>
+          )}
+
+          {step === "change_password" && (
+            <form onSubmit={onChangeTemporaryPassword} className="space-y-4">
+              <h2 className="text-[16px] font-semibold">Set a new password</h2>
+              <p className="text-[13px] text-[var(--karya-text-secondary)]">
+                This account is using a temporary password. Choose a new password before continuing.
+              </p>
+              <Input
+                label="New Password"
+                type="password"
+                required
+                minLength={10}
+                autoComplete="new-password"
+                helperText="Minimum 10 characters. The temporary password cannot be reused."
+                value={changedPassword}
+                onChange={(e) => setChangedPassword(e.target.value)}
+              />
+              <Button type="submit" size="lg" className="w-full" loading={resetBusy}>
+                Update Password
+              </Button>
             </form>
           )}
 

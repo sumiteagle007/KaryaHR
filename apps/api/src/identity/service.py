@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.config import settings
 from src.core.database import TenantContext, activate_identity_rls, activate_tenant_rls
-from src.core.exceptions import ForbiddenError, RateLimitError, UnauthorizedError
+from src.core.exceptions import ForbiddenError, RateLimitError, UnauthorizedError, ValidationError
 from src.core.redis import AuthVersionStore
 from src.core.security import (
     create_access_token,
@@ -382,6 +382,16 @@ async def login_with_password(
         raise UnauthorizedError("Invalid email or password.", code="INVALID_CREDENTIALS")
 
     await auth_store.clear_failed_attempts("login", rl_bucket)
+
+    if getattr(identity, "must_change_password", False):
+        return (
+            AuthTokenResponse(
+                status="password_change_required",
+                session_scope="platform" if identity.is_platform_admin else "workspace",
+                is_platform_admin=bool(identity.is_platform_admin),
+            ),
+            None,
+        )
 
     if identity.is_platform_admin:
         challenge = await _issue_bound_mfa_challenge(
@@ -830,6 +840,60 @@ async def reset_password_with_token(
 
     await auth_store.revoke_all_refresh_jtis(identity.id)
     return {"status": "password_reset"}
+
+
+async def change_temporary_password(
+    *,
+    session: AsyncSession,
+    auth_store: AuthVersionStore,
+    email: str,
+    current_password: str,
+    new_password: str,
+    client_ip: str = "unknown",
+) -> dict[str, str]:
+    """Replace a temporary password when the identity is flagged for a first-sign-in change."""
+    normalized = email.strip().lower()
+    rl_bucket = f"{client_ip}:{normalized}"
+    if await auth_store.get_failed_attempts("login", rl_bucket) >= AUTH_MAX_FAILED_ATTEMPTS:
+        raise RateLimitError(
+            "Too many failed sign-in attempts. Please wait 5 minutes before trying again.",
+            retry_after_seconds=AUTH_LOCKOUT_WINDOW_SECONDS,
+        )
+
+    identity = (
+        await session.execute(
+            select(Identity).where(
+                func.lower(Identity.email) == normalized,
+                Identity.deleted_at.is_(None),
+            )
+        )
+    ).scalar_one_or_none()
+    if (
+        identity is None
+        or identity.status != "active"
+        or not verify_password(current_password, identity.password_hash)
+    ):
+        await auth_store.record_failed_attempt(
+            "login", rl_bucket, ttl_seconds=AUTH_LOCKOUT_WINDOW_SECONDS
+        )
+        raise UnauthorizedError("Invalid email or password.", code="INVALID_CREDENTIALS")
+
+    if not identity.must_change_password:
+        raise ForbiddenError(
+            "This account does not require a password change.",
+            code="PASSWORD_CHANGE_NOT_REQUIRED",
+        )
+    if new_password == current_password:
+        raise ValidationError(
+            "Choose a new password that is different from the temporary password.",
+            code="PASSWORD_UNCHANGED",
+        )
+
+    identity.password_hash = hash_password(new_password)
+    identity.must_change_password = False
+    await auth_store.clear_failed_attempts("login", rl_bucket)
+    await auth_store.revoke_all_refresh_jtis(identity.id)
+    return {"status": "password_changed"}
 
 
 async def switch_tenant_workspace(
