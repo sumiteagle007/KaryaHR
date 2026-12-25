@@ -96,6 +96,46 @@ def create_access_token(
     return jwt.encode(payload, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
 
 
+def create_platform_access_token(
+    *,
+    identity_id: uuid.UUID,
+    auth_version: int,
+    ttl_minutes: int | None = None,
+) -> str:
+    """Issue a short-lived Platform Console JWT. It is not scoped to a customer workspace."""
+    now = datetime.now(UTC)
+    exp = now + timedelta(minutes=ttl_minutes or settings.access_token_ttl_minutes)
+    payload: dict[str, Any] = {
+        "sub": str(identity_id),
+        "av": auth_version,
+        "type": "platform_access",
+        "jti": str(uuid.uuid4()),
+        "iat": int(now.timestamp()),
+        "exp": int(exp.timestamp()),
+    }
+    return jwt.encode(payload, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
+
+
+def create_platform_refresh_token(
+    *,
+    identity_id: uuid.UUID,
+    auth_version: int,
+    jti: str,
+) -> str:
+    """Issue a rotating Platform Console refresh token."""
+    now = datetime.now(UTC)
+    exp = now + timedelta(days=settings.refresh_token_ttl_days)
+    payload: dict[str, Any] = {
+        "sub": str(identity_id),
+        "av": auth_version,
+        "type": "platform_refresh",
+        "jti": jti,
+        "iat": int(now.timestamp()),
+        "exp": int(exp.timestamp()),
+    }
+    return jwt.encode(payload, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
+
+
 def create_refresh_token(
     *,
     identity_id: uuid.UUID,

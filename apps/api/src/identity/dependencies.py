@@ -121,6 +121,13 @@ async def get_tenant_db(
                 raise UnauthorizedError("Membership is inactive or revoked.", code="MEMBERSHIP_INACTIVE")
             if membership.auth_version != ctx.auth_version:
                 raise UnauthorizedError("Session revoked. Please sign in again.", code="SESSION_REVOKED")
+            from src.platform.locks import assert_membership_access_allowed
+
+            await assert_membership_access_allowed(
+                session,
+                tenant_id=ctx.tenant_id,
+                membership_id=ctx.membership_id,
+            )
             if ctx.active_role:
                 assigned = (
                     await session.execute(

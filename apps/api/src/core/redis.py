@@ -32,6 +32,10 @@ class AuthVersionStore:
         return f"auth_ver:{tenant_id}:{identity_id}"
 
     @staticmethod
+    def _platform_av_key(identity_id: uuid.UUID) -> str:
+        return f"platform_auth_ver:{identity_id}"
+
+    @staticmethod
     def _refresh_key(jti: str) -> str:
         return f"refresh_jti:{jti}"
 
@@ -68,6 +72,15 @@ class AuthVersionStore:
         self, tenant_id: uuid.UUID, identity_id: uuid.UUID
     ) -> int | None:
         raw = await self._client.get(self._av_key(tenant_id, identity_id))
+        if raw is None:
+            return None
+        return int(raw.decode("utf-8") if isinstance(raw, bytes) else raw)
+
+    async def set_platform_auth_version(self, identity_id: uuid.UUID, auth_version: int) -> None:
+        await self._client.set(self._platform_av_key(identity_id), str(auth_version))
+
+    async def get_platform_auth_version(self, identity_id: uuid.UUID) -> int | None:
+        raw = await self._client.get(self._platform_av_key(identity_id))
         if raw is None:
             return None
         return int(raw.decode("utf-8") if isinstance(raw, bytes) else raw)

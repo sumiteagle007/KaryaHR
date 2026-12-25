@@ -21,7 +21,7 @@ import {
   X,
 } from "@phosphor-icons/react";
 import { apiFetch } from "@/lib/api-client";
-import { useAuth } from "@/lib/auth-context";
+import { readAccessTokenType, useAuth } from "@/lib/auth-context";
 import { Sidebar } from "@/components/layout/sidebar";
 import { MobileMenu } from "@/components/layout/mobile-menu";
 import { KaryaLogo } from "@/components/brand/logo";
@@ -66,6 +66,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   React.useEffect(() => {
     if (!isLoading && !token) {
       router.replace("/login");
+    }
+    if (!isLoading && token && readAccessTokenType(token) === "platform_access") {
+      router.replace("/platform");
     }
   }, [isLoading, token, router]);
 

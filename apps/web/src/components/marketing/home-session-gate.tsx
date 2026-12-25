@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { useAuth } from "@/lib/auth-context";
+import { readAccessTokenType, useAuth } from "@/lib/auth-context";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export function HomeSessionGate() {
@@ -11,7 +11,7 @@ export function HomeSessionGate() {
 
   useEffect(() => {
     if (!isLoading && token) {
-      router.replace("/dashboard");
+      router.replace(readAccessTokenType(token) === "platform_access" ? "/platform" : "/dashboard");
     }
   }, [token, isLoading, router]);
 

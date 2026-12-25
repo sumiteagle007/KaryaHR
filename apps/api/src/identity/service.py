@@ -21,6 +21,8 @@ from src.core.redis import AuthVersionStore
 from src.core.security import (
     create_access_token,
     create_mfa_challenge_token,
+    create_platform_access_token,
+    create_platform_refresh_token,
     create_refresh_token,
     decode_token,
     decrypt_secret,
@@ -43,6 +45,11 @@ from src.identity.schemas import (
 )
 from src.notifications.mailer import send_transactional_email
 from src.notifications.models import Notification
+from src.platform.locks import (
+    ACCESS_TEMPORARILY_DISABLED,
+    membership_access_blocked,
+    workspace_is_retired,
+)
 from src.platform.models import Tenant
 
 logger = logging.getLogger(__name__)
@@ -134,6 +141,12 @@ async def _load_workspaces_for_identity(
     rows = (await session.execute(stmt)).all()
     summaries: list[WorkspaceSummary] = []
     for membership, tenant in rows:
+        if await workspace_is_retired(session, tenant.id):
+            continue
+        if await membership_access_blocked(
+            session, tenant_id=tenant.id, membership_id=membership.id
+        ):
+            continue
         await activate_tenant_rls(session, tenant_id=tenant.id)
         role_stmt = (
             select(Role)
@@ -160,6 +173,126 @@ async def _load_workspaces_for_identity(
             )
         )
     return summaries
+
+
+async def _membership_id_for_identity_tenant(
+    session: AsyncSession, identity_id: uuid.UUID, tenant_id: uuid.UUID
+) -> uuid.UUID | None:
+    await activate_identity_rls(session, identity_id=identity_id)
+    membership = (
+        await session.execute(
+            select(TenantMembership).where(
+                TenantMembership.identity_id == identity_id,
+                TenantMembership.tenant_id == tenant_id,
+                TenantMembership.deleted_at.is_(None),
+            )
+        )
+    ).scalar_one_or_none()
+    return membership.id if membership else None
+
+
+async def _requested_workspace_is_locked(
+    session: AsyncSession, identity_id: uuid.UUID, tenant_slug: str
+) -> bool:
+    tenant = (
+        await session.execute(select(Tenant).where(Tenant.slug == tenant_slug))
+    ).scalar_one_or_none()
+    if tenant is None:
+        return False
+    membership_id = await _membership_id_for_identity_tenant(session, identity_id, tenant.id)
+    if membership_id is None:
+        return False
+    return await membership_access_blocked(
+        session, tenant_id=tenant.id, membership_id=membership_id
+    )
+
+
+async def _identity_has_locked_workspace(session: AsyncSession, identity_id: uuid.UUID) -> bool:
+    await activate_identity_rls(session, identity_id=identity_id)
+    rows = (
+        await session.execute(
+            select(TenantMembership, Tenant)
+            .join(Tenant, Tenant.id == TenantMembership.tenant_id)
+            .where(
+                TenantMembership.identity_id == identity_id,
+                TenantMembership.deleted_at.is_(None),
+            )
+        )
+    ).all()
+    for membership, tenant in rows:
+        if await membership_access_blocked(
+            session, tenant_id=tenant.id, membership_id=membership.id
+        ):
+            return True
+    return False
+
+
+async def _issue_platform_tokens(
+    *,
+    session: AsyncSession,
+    auth_store: AuthVersionStore,
+    identity: Identity,
+) -> tuple[AuthTokenResponse, str]:
+    auth_version = 1
+    current = await auth_store.get_platform_auth_version(identity.id)
+    if current is not None:
+        auth_version = current
+    await auth_store.set_platform_auth_version(identity.id, auth_version)
+    refresh_jti = str(uuid.uuid4())
+    await auth_store.store_refresh_jti(
+        refresh_jti,
+        identity.id,
+        ttl_seconds=settings.refresh_token_ttl_days * 86400,
+        identity_id=identity.id,
+    )
+    identity.last_login_at = datetime.now(UTC)
+    access_token = create_platform_access_token(
+        identity_id=identity.id,
+        auth_version=auth_version,
+    )
+    refresh_token = create_platform_refresh_token(
+        identity_id=identity.id,
+        auth_version=auth_version,
+        jti=refresh_jti,
+    )
+    _ = session
+    return (
+        AuthTokenResponse(
+            status="authenticated",
+            access_token=access_token,
+            expires_in_seconds=settings.access_token_ttl_minutes * 60,
+            session_scope="platform",
+            is_platform_admin=True,
+        ),
+        refresh_token,
+    )
+
+
+async def _refresh_platform_session(
+    *,
+    session: AsyncSession,
+    auth_store: AuthVersionStore,
+    refresh_token: str,
+) -> tuple[AuthTokenResponse, str]:
+    payload = decode_token(refresh_token, expected_type="platform_refresh")
+    old_jti = str(payload["jti"])
+    if not await auth_store.is_refresh_jti_active(old_jti):
+        raise UnauthorizedError("Refresh session expired or revoked.", code="REFRESH_REVOKED")
+    identity_id = uuid.UUID(str(payload["sub"]))
+    token_av = int(payload["av"])
+    await auth_store.revoke_refresh_jti(old_jti)
+    identity = (await session.execute(select(Identity).where(Identity.id == identity_id))).scalar_one_or_none()
+    if identity is None or identity.status != "active" or not identity.is_platform_admin:
+        raise UnauthorizedError("Refresh session expired or revoked.", code="REFRESH_REVOKED")
+    if not identity.mfa_enabled:
+        raise ForbiddenError(
+            "Platform Owner must use MFA before opening the Platform Console.",
+            code="MFA_REQUIRED_FOR_PLATFORM_CONSOLE",
+        )
+    current_av = await auth_store.get_platform_auth_version(identity.id)
+    if current_av is not None and current_av != token_av:
+        raise UnauthorizedError("Refresh session expired or revoked.", code="REFRESH_REVOKED")
+    return await _issue_platform_tokens(session=session, auth_store=auth_store, identity=identity)
 
 
 async def _issue_tokens_for_workspace(
@@ -250,8 +383,39 @@ async def login_with_password(
 
     await auth_store.clear_failed_attempts("login", rl_bucket)
 
+    if identity.is_platform_admin:
+        challenge = await _issue_bound_mfa_challenge(
+            auth_store, identity_id=identity.id, tenant_id=None
+        )
+        if not identity.mfa_enabled or not identity.mfa_secret_enc:
+            await auth_store.clear_mfa_pending_secret(identity.id)
+            return (
+                AuthTokenResponse(
+                    status="mfa_enrollment_required",
+                    mfa_challenge_token=challenge,
+                    session_scope="platform",
+                    is_platform_admin=True,
+                ),
+                None,
+            )
+        return (
+            AuthTokenResponse(
+                status="mfa_required",
+                mfa_challenge_token=challenge,
+                session_scope="platform",
+                is_platform_admin=True,
+            ),
+            None,
+        )
+
     workspaces = await _load_workspaces_for_identity(session, identity.id)
+    if tenant_slug:
+        locked = await _requested_workspace_is_locked(session, identity.id, tenant_slug)
+        if locked:
+            raise ForbiddenError(ACCESS_TEMPORARILY_DISABLED, code="ACCESS_TEMPORARILY_DISABLED")
     if not workspaces:
+        if await _identity_has_locked_workspace(session, identity.id):
+            raise ForbiddenError(ACCESS_TEMPORARILY_DISABLED, code="ACCESS_TEMPORARILY_DISABLED")
         raise ForbiddenError("No active company workspace found for this account.", code="NO_WORKSPACE")
 
     selected: WorkspaceSummary | None = None
@@ -343,7 +507,22 @@ async def verify_mfa_challenge(
 
     tid_raw = payload.get("tid")
     if not tid_raw:
-        raise UnauthorizedError("Workspace selection is required before MFA verification.")
+        identity = (
+            await session.execute(select(Identity).where(Identity.id == identity_id))
+        ).scalar_one_or_none()
+        if identity is None or not identity.is_platform_admin:
+            raise UnauthorizedError("Workspace selection is required before MFA verification.")
+        if not identity.mfa_secret_enc:
+            raise UnauthorizedError("MFA is not configured for this account.")
+        secret = decrypt_secret(identity.mfa_secret_enc)
+        if not verify_totp(secret, code):
+            await auth_store.record_failed_attempt(
+                "mfa", rl_bucket, ttl_seconds=AUTH_LOCKOUT_WINDOW_SECONDS
+            )
+            raise UnauthorizedError("Invalid 6-digit authentication code.", code="INVALID_MFA_CODE")
+        await auth_store.clear_failed_attempts("mfa", rl_bucket)
+        await auth_store.clear_mfa_challenge_jti(identity_id)
+        return await _issue_platform_tokens(session=session, auth_store=auth_store, identity=identity)
     tenant_id = uuid.UUID(str(tid_raw))
 
     identity = (
@@ -365,6 +544,11 @@ async def verify_mfa_challenge(
     workspaces = await _load_workspaces_for_identity(session, identity.id)
     selected = next((w for w in workspaces if w.tenant_id == tenant_id), None)
     if selected is None:
+        membership_id = await _membership_id_for_identity_tenant(session, identity.id, tenant_id)
+        if membership_id is not None and await membership_access_blocked(
+            session, tenant_id=tenant_id, membership_id=membership_id
+        ):
+            raise ForbiddenError(ACCESS_TEMPORARILY_DISABLED, code="ACCESS_TEMPORARILY_DISABLED")
         raise ForbiddenError("Workspace membership is no longer active.")
 
     role_raw = payload.get("role")
@@ -659,6 +843,11 @@ async def switch_tenant_workspace(
     workspaces = await _load_workspaces_for_identity(session, identity_id)
     selected = next((w for w in workspaces if w.tenant_id == target_tenant_id), None)
     if selected is None:
+        membership_id = await _membership_id_for_identity_tenant(session, identity_id, target_tenant_id)
+        if membership_id is not None and await membership_access_blocked(
+            session, tenant_id=target_tenant_id, membership_id=membership_id
+        ):
+            raise ForbiddenError(ACCESS_TEMPORARILY_DISABLED, code="ACCESS_TEMPORARILY_DISABLED")
         raise ForbiddenError("You do not have access to the selected workspace.")
 
     if identity.mfa_enabled or selected.requires_mfa:
@@ -715,6 +904,18 @@ async def refresh_session(
     auth_store: AuthVersionStore,
     refresh_token: str,
 ) -> tuple[AuthTokenResponse, str]:
+    unverified_type = None
+    try:
+        from src.core.security import decode_token as _decode
+
+        unverified_type = _decode(refresh_token, expected_type="platform_refresh").get("type")
+    except UnauthorizedError:
+        unverified_type = None
+    if unverified_type == "platform_refresh":
+        return await _refresh_platform_session(
+            session=session, auth_store=auth_store, refresh_token=refresh_token
+        )
+
     payload = decode_token(refresh_token, expected_type="refresh")
     old_jti = str(payload["jti"])
     if not await auth_store.is_refresh_jti_active(old_jti):
@@ -729,6 +930,11 @@ async def refresh_session(
     workspaces = await _load_workspaces_for_identity(session, identity_id)
     selected = next((w for w in workspaces if w.tenant_id == tenant_id), None)
     if selected is None:
+        membership_id = await _membership_id_for_identity_tenant(session, identity_id, tenant_id)
+        if membership_id is not None and await membership_access_blocked(
+            session, tenant_id=tenant_id, membership_id=membership_id
+        ):
+            raise ForbiddenError(ACCESS_TEMPORARILY_DISABLED, code="ACCESS_TEMPORARILY_DISABLED")
         raise UnauthorizedError("Workspace membership is no longer active.")
 
     await activate_tenant_rls(session, tenant_id=tenant_id)
@@ -948,6 +1154,7 @@ async def build_auth_me(
         ],
         setup_checklist=checklist,
         server_time_utc=datetime.now(UTC),
+        is_platform_admin=identity.is_platform_admin,
     )
 
 
