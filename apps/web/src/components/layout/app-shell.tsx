@@ -65,7 +65,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   React.useEffect(() => {
     if (!isLoading && !token) {
-      router.replace("/login");
+      router.replace("/login/employee");
     }
     if (!isLoading && token && readAccessTokenType(token) === "platform_access") {
       router.replace("/platform");

@@ -64,7 +64,7 @@ export default function DashboardPage() {
 
   React.useEffect(() => {
     if (!isLoading && !token) {
-      router.replace("/login");
+      router.replace("/login/employee");
     }
   }, [isLoading, token, router]);
 

@@ -172,8 +172,8 @@ export default function SignupPage() {
 
         <p className="text-center text-[13px] text-[var(--karya-text-secondary)]">
           Already have a workspace?{" "}
-          <Link href="/login" className="font-medium text-[var(--karya-brand)] hover:underline">
-            Sign in
+          <Link href="/login/employee" className="font-medium text-[var(--karya-brand)] hover:underline">
+            Employee login
           </Link>
         </p>
       </div>

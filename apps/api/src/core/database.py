@@ -71,10 +71,27 @@ async def get_platform_db() -> AsyncIterator[AsyncSession]:
     Callers must inject this with ``Depends(get_platform_db, scope="function")``.
     FastAPI closes request-scoped sessions only after the response is sent, so a
     client that immediately reads its own write can otherwise observe the old row.
+
+    This session stays fail-closed under FORCE RLS. Callers that need identity or
+    platform-table lookups must activate the matching RLS context themselves.
     """
     factory = get_session_factory()
     async with factory() as session:
         async with session.begin():
+            yield session
+
+
+async def get_platform_console_db() -> AsyncIterator[AsyncSession]:
+    """Platform Console handler session with auth bootstrap for FORCE RLS tables.
+
+    Console routes authorize the Platform Owner on a separate session, then open
+    this handler session. Without ``app.auth_bootstrap``, FORCE RLS hides
+    ``identities`` and the other platform tables, and session lookup fails.
+    """
+    factory = get_session_factory()
+    async with factory() as session:
+        async with session.begin():
+            await activate_auth_bootstrap(session)
             yield session
 
 
