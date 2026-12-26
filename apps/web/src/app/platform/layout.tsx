@@ -26,6 +26,7 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
   const router = useRouter();
   const pathname = usePathname();
   const { token, isLoading, logout } = useAuth();
+  const sessionFailureHandled = React.useRef(false);
 
   React.useEffect(() => {
     document.title = "KaryaHR Platform Console";
@@ -34,7 +35,9 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
   React.useEffect(() => {
     if (isLoading) return;
     if (!token) {
-      router.replace("/login");
+      if (!sessionFailureHandled.current) {
+        router.replace("/login/platform");
+      }
       return;
     }
     if (readAccessTokenType(token) !== "platform_access") {
@@ -50,10 +53,12 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
   });
 
   React.useEffect(() => {
-    if (sessionQ.isError) {
-      router.replace("/login");
-    }
-  }, [sessionQ.isError, router]);
+    if (!sessionQ.isError || sessionFailureHandled.current) return;
+    sessionFailureHandled.current = true;
+    void logout().finally(() => {
+      router.replace("/login/platform?error=console");
+    });
+  }, [sessionQ.isError, logout, router]);
 
   if (isLoading || !token || readAccessTokenType(token) !== "platform_access" || sessionQ.isLoading) {
     return (

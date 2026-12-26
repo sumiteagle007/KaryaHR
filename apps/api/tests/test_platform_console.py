@@ -5,7 +5,6 @@ from __future__ import annotations
 import os
 
 import httpx
-import pyotp
 import pytest
 from fastapi.testclient import TestClient
 
@@ -83,11 +82,13 @@ def _platform_login(client: httpx.Client) -> str:
     body = response.json()
     assert body["status"] == "mfa_required", body
     assert body["is_platform_admin"] is True
+    from tests.live_login import fresh_totp_code
+
     verify = client.post(
         "/api/v1/auth/mfa/verify",
         json={
             "mfa_challenge_token": body["mfa_challenge_token"],
-            "code": pyotp.TOTP(PLATFORM_MFA_SECRET).now(),
+            "code": fresh_totp_code(PLATFORM_MFA_SECRET),
         },
     )
     assert verify.status_code == 200, verify.text
@@ -123,6 +124,12 @@ def test_platform_owner_console_overview_and_independent_locks() -> None:
     try:
         token = _platform_login(client)
         headers = {"Authorization": f"Bearer {token}"}
+        session = client.get("/api/v1/platform/console/session", headers=headers)
+        assert session.status_code == 200, session.text
+        session_body = session.json()
+        assert session_body["email"]
+        assert session_body["mfa_enabled"] is True
+
         overview = client.get("/api/v1/platform/console/overview", headers=headers)
         assert overview.status_code == 200, overview.text
         body = overview.json()

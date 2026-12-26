@@ -10,7 +10,12 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.core.database import activate_auth_bootstrap, activate_identity_rls, get_platform_db, get_session_factory
+from src.core.database import (
+    activate_auth_bootstrap,
+    activate_identity_rls,
+    get_platform_console_db,
+    get_session_factory,
+)
 from src.core.exceptions import ForbiddenError, UnauthorizedError
 from src.core.redis import AuthVersionStore, get_auth_store
 from src.core.security import decode_token
@@ -111,7 +116,7 @@ async def get_platform_admin_context(
 @router.get("/session", response_model=PlatformSessionResponse)
 async def platform_session(
     ctx: PlatformAdminContext = Depends(get_platform_admin_context),
-    session: AsyncSession = Depends(get_platform_db, scope="function"),
+    session: AsyncSession = Depends(get_platform_console_db, scope="function"),
 ) -> PlatformSessionResponse:
     return await build_platform_session(session, ctx.identity_id)
 
@@ -119,7 +124,7 @@ async def platform_session(
 @router.get("/overview", response_model=PlatformOverviewResponse)
 async def platform_overview(
     ctx: PlatformAdminContext = Depends(get_platform_admin_context),
-    session: AsyncSession = Depends(get_platform_db, scope="function"),
+    session: AsyncSession = Depends(get_platform_console_db, scope="function"),
 ) -> PlatformOverviewResponse:
     _ = ctx
     return await build_console_overview(session)
@@ -128,7 +133,7 @@ async def platform_overview(
 @router.get("/workspaces", response_model=list[PlatformWorkspaceSummary])
 async def platform_workspaces(
     ctx: PlatformAdminContext = Depends(get_platform_admin_context),
-    session: AsyncSession = Depends(get_platform_db, scope="function"),
+    session: AsyncSession = Depends(get_platform_console_db, scope="function"),
 ) -> list[PlatformWorkspaceSummary]:
     _ = ctx
     return await list_console_workspaces(session)
@@ -138,7 +143,7 @@ async def platform_workspaces(
 async def platform_workspace_detail(
     tenant_id: uuid.UUID,
     ctx: PlatformAdminContext = Depends(get_platform_admin_context),
-    session: AsyncSession = Depends(get_platform_db, scope="function"),
+    session: AsyncSession = Depends(get_platform_console_db, scope="function"),
 ) -> PlatformWorkspaceDetail:
     _ = ctx
     return await get_workspace_detail(session, tenant_id)
@@ -147,7 +152,7 @@ async def platform_workspace_detail(
 @router.get("/activity", response_model=list[PlatformActivityItem])
 async def platform_activity(
     ctx: PlatformAdminContext = Depends(get_platform_admin_context),
-    session: AsyncSession = Depends(get_platform_db, scope="function"),
+    session: AsyncSession = Depends(get_platform_console_db, scope="function"),
 ) -> list[PlatformActivityItem]:
     _ = ctx
     return await list_console_activity(session)
@@ -159,7 +164,7 @@ async def platform_disable_workspace(
     payload: PlatformLockRequest,
     request: Request,
     ctx: PlatformAdminContext = Depends(get_platform_admin_context),
-    session: AsyncSession = Depends(get_platform_db, scope="function"),
+    session: AsyncSession = Depends(get_platform_console_db, scope="function"),
     auth_store: AuthVersionStore = Depends(get_auth_store),
 ) -> PlatformWorkspaceSummary:
     return await disable_workspace(
@@ -177,7 +182,7 @@ async def platform_enable_workspace(
     tenant_id: uuid.UUID,
     request: Request,
     ctx: PlatformAdminContext = Depends(get_platform_admin_context),
-    session: AsyncSession = Depends(get_platform_db, scope="function"),
+    session: AsyncSession = Depends(get_platform_console_db, scope="function"),
     auth_store: AuthVersionStore = Depends(get_auth_store),
 ) -> PlatformWorkspaceSummary:
     return await enable_workspace(
@@ -199,7 +204,7 @@ async def platform_disable_owner(
     payload: PlatformLockRequest,
     request: Request,
     ctx: PlatformAdminContext = Depends(get_platform_admin_context),
-    session: AsyncSession = Depends(get_platform_db, scope="function"),
+    session: AsyncSession = Depends(get_platform_console_db, scope="function"),
     auth_store: AuthVersionStore = Depends(get_auth_store),
 ) -> PlatformPersonSummary:
     return await disable_person_access(
@@ -223,7 +228,7 @@ async def platform_enable_owner(
     membership_id: uuid.UUID,
     request: Request,
     ctx: PlatformAdminContext = Depends(get_platform_admin_context),
-    session: AsyncSession = Depends(get_platform_db, scope="function"),
+    session: AsyncSession = Depends(get_platform_console_db, scope="function"),
 ) -> PlatformPersonSummary:
     return await enable_person_access(
         session,
@@ -245,7 +250,7 @@ async def platform_disable_employee(
     payload: PlatformLockRequest,
     request: Request,
     ctx: PlatformAdminContext = Depends(get_platform_admin_context),
-    session: AsyncSession = Depends(get_platform_db, scope="function"),
+    session: AsyncSession = Depends(get_platform_console_db, scope="function"),
     auth_store: AuthVersionStore = Depends(get_auth_store),
 ) -> PlatformPersonSummary:
     return await disable_employee_login(
@@ -268,7 +273,7 @@ async def platform_enable_employee(
     employee_id: uuid.UUID,
     request: Request,
     ctx: PlatformAdminContext = Depends(get_platform_admin_context),
-    session: AsyncSession = Depends(get_platform_db, scope="function"),
+    session: AsyncSession = Depends(get_platform_console_db, scope="function"),
 ) -> PlatformPersonSummary:
     detail = await get_workspace_detail(session, tenant_id)
     person = next((p for p in detail.people if p.employee_id == employee_id), None)
@@ -297,7 +302,7 @@ async def platform_password_reset(
     identity_id: uuid.UUID,
     request: Request,
     ctx: PlatformAdminContext = Depends(get_platform_admin_context),
-    session: AsyncSession = Depends(get_platform_db, scope="function"),
+    session: AsyncSession = Depends(get_platform_console_db, scope="function"),
     auth_store: AuthVersionStore = Depends(get_auth_store),
 ) -> PlatformPasswordResetResponse:
     return await request_console_password_reset(
@@ -319,7 +324,7 @@ async def platform_change_roles(
     payload: PlatformRoleChangeRequest,
     request: Request,
     ctx: PlatformAdminContext = Depends(get_platform_admin_context),
-    session: AsyncSession = Depends(get_platform_db, scope="function"),
+    session: AsyncSession = Depends(get_platform_console_db, scope="function"),
     auth_store: AuthVersionStore = Depends(get_auth_store),
 ) -> PlatformPersonSummary:
     return await change_membership_roles(
@@ -338,7 +343,7 @@ async def platform_export_workspace(
     tenant_id: uuid.UUID,
     request: Request,
     ctx: PlatformAdminContext = Depends(get_platform_admin_context),
-    session: AsyncSession = Depends(get_platform_db, scope="function"),
+    session: AsyncSession = Depends(get_platform_console_db, scope="function"),
 ) -> Response:
     zip_bytes, filename = await export_workspace_for_console(
         session,
@@ -359,7 +364,7 @@ async def platform_schedule_delete(
     payload: PlatformDeleteRequest,
     request: Request,
     ctx: PlatformAdminContext = Depends(get_platform_admin_context),
-    session: AsyncSession = Depends(get_platform_db, scope="function"),
+    session: AsyncSession = Depends(get_platform_console_db, scope="function"),
     auth_store: AuthVersionStore = Depends(get_auth_store),
 ) -> PlatformDeletionResponse:
     return await schedule_workspace_deletion(
@@ -377,7 +382,7 @@ async def platform_cancel_delete(
     tenant_id: uuid.UUID,
     request: Request,
     ctx: PlatformAdminContext = Depends(get_platform_admin_context),
-    session: AsyncSession = Depends(get_platform_db, scope="function"),
+    session: AsyncSession = Depends(get_platform_console_db, scope="function"),
 ) -> PlatformDeletionResponse:
     return await cancel_workspace_deletion(
         session,
@@ -393,7 +398,7 @@ async def platform_complete_delete(
     payload: PlatformDeleteRequest,
     request: Request,
     ctx: PlatformAdminContext = Depends(get_platform_admin_context),
-    session: AsyncSession = Depends(get_platform_db, scope="function"),
+    session: AsyncSession = Depends(get_platform_console_db, scope="function"),
 ) -> PlatformDeletionResponse:
     return await complete_workspace_deletion(
         session,

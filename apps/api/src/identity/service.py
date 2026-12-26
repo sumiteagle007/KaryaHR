@@ -198,12 +198,42 @@ async def _membership_id_for_identity_tenant(
     return membership.id if membership else None
 
 
+def workspace_matches_request(*, tenant_slug: str, tenant_name: str, requested: str) -> bool:
+    """Match a login workspace field against slug or display name."""
+    needle = requested.strip().casefold()
+    if not needle:
+        return False
+    return tenant_slug.casefold() == needle or tenant_name.casefold() == needle
+
+
+async def _find_tenant_for_login(session: AsyncSession, requested: str) -> Tenant | None:
+    needle = requested.strip()
+    if not needle:
+        return None
+    by_slug = (
+        await session.execute(
+            select(Tenant).where(Tenant.slug == needle, Tenant.deleted_at.is_(None))
+        )
+    ).scalar_one_or_none()
+    if by_slug is not None:
+        return by_slug
+    rows = (
+        await session.execute(
+            select(Tenant).where(
+                func.lower(Tenant.name) == needle.lower(),
+                Tenant.deleted_at.is_(None),
+            )
+        )
+    ).scalars().all()
+    if len(rows) == 1:
+        return rows[0]
+    return None
+
+
 async def _requested_workspace_is_locked(
     session: AsyncSession, identity_id: uuid.UUID, tenant_slug: str
 ) -> bool:
-    tenant = (
-        await session.execute(select(Tenant).where(Tenant.slug == tenant_slug))
-    ).scalar_one_or_none()
+    tenant = await _find_tenant_for_login(session, tenant_slug)
     if tenant is None:
         return False
     membership_id = await _membership_id_for_identity_tenant(session, identity_id, tenant.id)
@@ -464,8 +494,23 @@ async def login_with_password(
 
     selected: WorkspaceSummary | None = None
     if tenant_slug:
-        selected = next((w for w in workspaces if w.tenant_slug == tenant_slug), None)
-        if selected is None:
+        matches = [
+            workspace
+            for workspace in workspaces
+            if workspace_matches_request(
+                tenant_slug=workspace.tenant_slug,
+                tenant_name=workspace.tenant_name,
+                requested=tenant_slug,
+            )
+        ]
+        if len(matches) == 1:
+            selected = matches[0]
+        elif len(matches) > 1:
+            raise ForbiddenError(
+                "More than one workspace matches that name. Enter the workspace slug.",
+                code="WORKSPACE_AMBIGUOUS",
+            )
+        else:
             raise ForbiddenError("You do not belong to the requested workspace.", code="WORKSPACE_NOT_FOUND")
     elif len(workspaces) == 1:
         selected = workspaces[0]

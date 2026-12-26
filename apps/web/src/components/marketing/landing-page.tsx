@@ -39,10 +39,16 @@ export function LandingPage() {
           </span>
           <nav className="flex items-center gap-2 sm:gap-3">
             <Link
-              href="/login"
+              href="/login/employee"
               className="whitespace-nowrap rounded-full px-3 py-2 text-sm font-medium text-white/85 hover:bg-white/10 hover:text-white sm:px-4"
             >
-              Sign in
+              Employee login
+            </Link>
+            <Link
+              href="/login/platform"
+              className="whitespace-nowrap rounded-full px-3 py-2 text-sm font-medium text-white/85 hover:bg-white/10 hover:text-white sm:px-4"
+            >
+              Platform owner login
             </Link>
             <Link
               href="/signup"
@@ -74,21 +80,42 @@ export function LandingPage() {
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
               <Link
-                href="/login"
+                href="/login/employee"
                 className="inline-flex items-center justify-center rounded-full border border-white/20 bg-white/5 px-5 py-3 text-sm font-semibold text-white hover:bg-white/10"
               >
-                Employee and HR sign in
+                Employee login
+              </Link>
+              <Link
+                href="/login/platform"
+                className="inline-flex items-center justify-center rounded-full border border-white/20 bg-white/5 px-5 py-3 text-sm font-semibold text-white hover:bg-white/10"
+              >
+                Platform owner login
               </Link>
             </div>
           </div>
 
           <div className="rounded-[28px] border border-white/10 bg-white/5 p-6 shadow-2xl shadow-indigo-950/40 backdrop-blur-md">
-            <p className="text-sm font-medium text-cyan-100">What teams use KaryaHR for</p>
-            <ul className="mt-5 space-y-4 text-sm leading-6 text-indigo-50/90">
-              <li className="rounded-2xl bg-white/5 px-4 py-3">Keep employee master data, documents, and reporting lines in one place.</li>
-              <li className="rounded-2xl bg-white/5 px-4 py-3">Run attendance, leave, and approval workflows without spreadsheet handoffs.</li>
-              <li className="rounded-2xl bg-white/5 px-4 py-3">Give employees a self-service portal while HR retains tenant-wide control.</li>
-            </ul>
+            <p className="text-sm font-medium text-cyan-100">Sign in to KaryaHR</p>
+            <div className="mt-5 space-y-3">
+              <Link
+                href="/login/platform"
+                className="block rounded-2xl bg-white/5 px-4 py-3 hover:bg-white/10"
+              >
+                <p className="text-sm font-semibold text-white">Platform owner login</p>
+                <p className="mt-1 text-sm leading-6 text-indigo-50/90">
+                  Open the Platform Console. No workspace slug is required.
+                </p>
+              </Link>
+              <Link
+                href="/login/employee"
+                className="block rounded-2xl bg-white/5 px-4 py-3 hover:bg-white/10"
+              >
+                <p className="text-sm font-semibold text-white">Employee login</p>
+                <p className="mt-1 text-sm leading-6 text-indigo-50/90">
+                  Sign in to a company workspace. Workspace slug is required.
+                </p>
+              </Link>
+            </div>
           </div>
         </section>
       </div>

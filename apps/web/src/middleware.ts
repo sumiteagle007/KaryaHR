@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 
 function contentSecurityPolicy(nonce: string): string {
+  const connectSrc =
+    process.env.NODE_ENV === "development"
+      ? "connect-src 'self' http://localhost:8000 http://127.0.0.1:8000"
+      : "connect-src 'self'";
   return [
     "default-src 'self'",
     "base-uri 'self'",
@@ -10,7 +14,7 @@ function contentSecurityPolicy(nonce: string): string {
     "font-src 'self' data:",
     "style-src 'self' 'unsafe-inline'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`,
-    "connect-src 'self'",
+    connectSrc,
     "form-action 'self'",
   ].join("; ");
 }
