@@ -9,6 +9,7 @@ import logging
 import secrets
 import uuid
 from datetime import UTC, datetime
+from typing import Any
 
 from cryptography.fernet import InvalidToken
 from sqlalchemy import func, select
@@ -811,7 +812,7 @@ async def request_password_reset(
         )
     ).scalar_one_or_none()
 
-    if identity is not None and identity.status == "active" and not identity.is_platform_admin:
+    if identity is not None and identity.status == "active":
         raw_token = secrets.token_urlsafe(24)
         token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
         await auth_store.store_password_reset_hash(normalized, token_hash, ttl_seconds=900)
@@ -837,6 +838,17 @@ async def request_password_reset(
                 await write_audit_log(
                     session=session,
                     tenant_id=ws.tenant_id,
+                    actor_identity_id=identity.id,
+                    action="auth.password_reset_requested",
+                    entity_type="identity",
+                    entity_id=identity.id,
+                    ip_address=client_ip,
+                )
+            if identity.is_platform_admin:
+                from src.platform.console_service import write_platform_audit
+
+                await write_platform_audit(
+                    session,
                     actor_identity_id=identity.id,
                     action="auth.password_reset_requested",
                     entity_type="identity",
@@ -911,39 +923,23 @@ async def reset_password_with_token(
             )
         )
     ).scalar_one_or_none()
-    if identity is None or identity.status != "active" or identity.is_platform_admin:
+    if identity is None or identity.status != "active":
         raise UnauthorizedError("Invalid or expired password reset token.", code="INVALID_RESET_TOKEN")
 
     assert_new_password_policy(new_password)
     identity.password_hash = hash_password(new_password)
+    identity.must_change_password = False
     await auth_store.clear_password_reset_hash(normalized)
     await auth_store.clear_failed_attempts("pw_reset_verify", rl_bucket)
     await auth_store.clear_failed_attempts("login", rl_bucket)
 
-    workspaces = await _load_workspaces_for_identity(session, identity.id)
-    for ws in workspaces:
-        await activate_tenant_rls(session, tenant_id=ws.tenant_id)
-        membership = (
-            await session.execute(
-                select(TenantMembership).where(
-                    TenantMembership.id == ws.membership_id,
-                    TenantMembership.tenant_id == ws.tenant_id,
-                )
-            )
-        ).scalar_one()
-        membership.auth_version += 1
-        await auth_store.set_auth_version(ws.tenant_id, identity.id, membership.auth_version)
-        await write_audit_log(
-            session=session,
-            tenant_id=ws.tenant_id,
-            actor_identity_id=identity.id,
-            action="auth.password_reset_completed",
-            entity_type="identity",
-            entity_id=identity.id,
-            ip_address=client_ip,
-        )
-
-    await auth_store.revoke_all_refresh_jtis(identity.id)
+    await _invalidate_identity_sessions(
+        session=session,
+        auth_store=auth_store,
+        identity=identity,
+        client_ip=client_ip,
+        audit_action="auth.password_reset_completed",
+    )
     return {"status": "password_reset"}
 
 
@@ -1014,6 +1010,162 @@ async def change_temporary_password(
         membership.auth_version += 1
         await auth_store.set_auth_version(ws.tenant_id, identity.id, membership.auth_version)
     return {"status": "password_changed"}
+
+
+async def _invalidate_identity_sessions(
+    *,
+    session: AsyncSession,
+    auth_store: AuthVersionStore,
+    identity: Identity,
+    client_ip: str,
+    audit_action: str,
+) -> None:
+    """Revoke refresh tokens and bump auth versions so existing access tokens stop working."""
+    workspaces = await _load_workspaces_for_identity(session, identity.id)
+    for ws in workspaces:
+        await activate_tenant_rls(session, tenant_id=ws.tenant_id)
+        membership = (
+            await session.execute(
+                select(TenantMembership).where(
+                    TenantMembership.id == ws.membership_id,
+                    TenantMembership.tenant_id == ws.tenant_id,
+                )
+            )
+        ).scalar_one()
+        membership.auth_version += 1
+        await auth_store.set_auth_version(ws.tenant_id, identity.id, membership.auth_version)
+        await write_audit_log(
+            session=session,
+            tenant_id=ws.tenant_id,
+            actor_identity_id=identity.id,
+            action=audit_action,
+            entity_type="identity",
+            entity_id=identity.id,
+            ip_address=client_ip,
+        )
+    if identity.is_platform_admin:
+        current_av = await auth_store.get_platform_auth_version(identity.id) or 1
+        await auth_store.set_platform_auth_version(identity.id, current_av + 1)
+        from src.platform.console_service import write_platform_audit
+
+        await write_platform_audit(
+            session,
+            actor_identity_id=identity.id,
+            action=audit_action,
+            entity_type="identity",
+            entity_id=identity.id,
+            ip_address=client_ip,
+        )
+    await auth_store.revoke_all_refresh_jtis(identity.id)
+
+
+def _decode_signed_in_access_token(access_token: str) -> dict[str, Any]:
+    try:
+        return decode_token(access_token, expected_type="platform_access")
+    except UnauthorizedError:
+        return decode_token(access_token, expected_type="access")
+
+
+async def change_signed_in_password(
+    *,
+    session: AsyncSession,
+    auth_store: AuthVersionStore,
+    access_token: str,
+    current_password: str,
+    new_password: str,
+    client_ip: str = "unknown",
+) -> tuple[AuthTokenResponse, str]:
+    """Change the password for a signed-in employee or platform owner and keep this session."""
+    await activate_auth_bootstrap(session)
+    payload = _decode_signed_in_access_token(access_token)
+    identity_id = uuid.UUID(str(payload["sub"]))
+    token_av = int(payload["av"])
+    session_scope = "platform" if payload.get("type") == "platform_access" else "workspace"
+    try:
+        denied = await auth_store.is_access_jti_denied(str(payload.get("jti") or ""))
+        if session_scope == "platform":
+            current_av = await auth_store.get_platform_auth_version(identity_id)
+        else:
+            tenant_id = uuid.UUID(str(payload["tid"]))
+            current_av = await auth_store.get_auth_version(tenant_id, identity_id)
+    except UnauthorizedError:
+        raise
+    except Exception as exc:
+        raise UnauthorizedError(
+            "Session store unavailable. Please sign in again.",
+            code="SESSION_STORE_UNAVAILABLE",
+        ) from exc
+    if denied or (current_av is not None and current_av != token_av):
+        raise UnauthorizedError(
+            "Your session permissions were updated or revoked. Please sign in again.",
+            code="SESSION_REVOKED",
+        )
+
+    identity = (
+        await session.execute(
+            select(Identity).where(Identity.id == identity_id, Identity.deleted_at.is_(None))
+        )
+    ).scalar_one_or_none()
+    if identity is None or identity.status != "active":
+        raise UnauthorizedError("Your session has expired or is invalid. Please sign in again.")
+    if session_scope == "platform" and not identity.is_platform_admin:
+        raise ForbiddenError(
+            "Only a Platform Owner may open the Platform Console.",
+            code="PLATFORM_ADMIN_REQUIRED",
+        )
+    if session_scope == "platform" and not identity.mfa_enabled:
+        raise ForbiddenError(
+            "Platform Owner must use MFA before opening the Platform Console.",
+            code="MFA_REQUIRED_FOR_PLATFORM_CONSOLE",
+        )
+
+    rl_bucket = f"{client_ip}:{identity.email.strip().lower()}"
+    if await auth_store.get_failed_attempts("pw_change", rl_bucket) >= AUTH_MAX_FAILED_ATTEMPTS:
+        raise RateLimitError(
+            "Too many invalid password attempts. Please wait 5 minutes before trying again.",
+            retry_after_seconds=AUTH_LOCKOUT_WINDOW_SECONDS,
+        )
+    if not verify_password(current_password, identity.password_hash):
+        await auth_store.record_failed_attempt(
+            "pw_change", rl_bucket, ttl_seconds=AUTH_LOCKOUT_WINDOW_SECONDS
+        )
+        raise ForbiddenError("Current password is incorrect.", code="INVALID_CURRENT_PASSWORD")
+    if new_password == current_password:
+        raise ValidationError(
+            "Choose a new password that is different from the current password.",
+            code="PASSWORD_UNCHANGED",
+        )
+    assert_new_password_policy(new_password)
+
+    identity.password_hash = hash_password(new_password)
+    identity.must_change_password = False
+    await auth_store.clear_failed_attempts("pw_change", rl_bucket)
+    await _invalidate_identity_sessions(
+        session=session,
+        auth_store=auth_store,
+        identity=identity,
+        client_ip=client_ip,
+        audit_action="auth.password_changed",
+    )
+
+    if session_scope == "platform":
+        return await _issue_platform_tokens(session=session, auth_store=auth_store, identity=identity)
+
+    tenant_id = uuid.UUID(str(payload["tid"]))
+    membership_id = uuid.UUID(str(payload["mid"]))
+    role_raw = payload.get("role")
+    active_role = str(role_raw).strip().lower() if role_raw else None
+    workspaces = await _load_workspaces_for_identity(session, identity.id)
+    selected = next((ws for ws in workspaces if ws.tenant_id == tenant_id), None)
+    if selected is None or selected.membership_id != membership_id:
+        raise ForbiddenError("You do not have access to the selected workspace.")
+    return await _issue_tokens_for_workspace(
+        session=session,
+        auth_store=auth_store,
+        identity=identity,
+        workspace=selected,
+        active_role=active_role,
+    )
 
 
 async def switch_tenant_workspace(

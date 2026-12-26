@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Cookie, Depends, Request, Response
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.client_ip import extract_client_ip
@@ -18,6 +19,7 @@ from src.identity.dependencies import (
 from src.identity.schemas import (
     AuthMeResponse,
     AuthTokenResponse,
+    ChangePasswordRequest,
     ChangeTemporaryPasswordRequest,
     ForgotPasswordRequest,
     ForgotPasswordResponse,
@@ -33,6 +35,7 @@ from src.identity.schemas import (
 from src.identity.service import (
     assert_current_mfa_challenge,
     build_auth_me,
+    change_signed_in_password,
     change_temporary_password,
     confirm_mfa_setup,
     login_with_password,
@@ -46,6 +49,7 @@ from src.identity.service import (
 )
 
 router = APIRouter(prefix="/auth", tags=["Authentication & Identity"])
+_bearer_scheme = HTTPBearer(auto_error=False)
 
 _REFRESH_COOKIE_NAME = "karyahr_refresh_token"
 
@@ -138,6 +142,29 @@ async def change_required_password(
         new_password=payload.new_password,
         client_ip=_extract_client_ip(request),
     )
+
+
+@router.post("/change-password", response_model=AuthTokenResponse)
+async def change_password(
+    payload: ChangePasswordRequest,
+    request: Request,
+    response: Response,
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),
+    session: AsyncSession = Depends(get_platform_db, scope="function"),
+    auth_store: AuthVersionStore = Depends(get_auth_store),
+) -> AuthTokenResponse:
+    if credentials is None or not credentials.credentials:
+        raise UnauthorizedError("Missing authentication credentials.")
+    token_res, refresh_token = await change_signed_in_password(
+        session=session,
+        auth_store=auth_store,
+        access_token=credentials.credentials,
+        current_password=payload.current_password,
+        new_password=payload.new_password,
+        client_ip=_extract_client_ip(request),
+    )
+    _set_refresh_cookie(response, refresh_token)
+    return token_res
 
 
 @router.post("/reset-password")
