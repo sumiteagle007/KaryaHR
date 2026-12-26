@@ -10,6 +10,7 @@ from decimal import Decimal, InvalidOperation
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Font, PatternFill
 
+from src.core.exceptions import ValidationError
 from src.employees.schemas import (
     BulkImportPreviewResponse,
     BulkImportRowError,
@@ -102,6 +103,8 @@ def parse_and_validate_employee_excel(
     valid_designations: set[str],
 ) -> BulkImportPreviewResponse:
     """Parse uploaded .xlsx and produce row-level errors + validated rows."""
+    if len(file_bytes) > 2_000_000:
+        raise ValidationError("Employee import files must be 2 MB or smaller.", code="IMPORT_TOO_LARGE")
     wb = load_workbook(filename=io.BytesIO(file_bytes), read_only=True, data_only=True)
     ws = wb.active
     if ws is None:

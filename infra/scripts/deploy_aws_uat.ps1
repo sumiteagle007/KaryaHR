@@ -156,18 +156,24 @@ sed -i 's/\r$//' /opt/karyahr/infra/docker/Caddyfile.uat
 cd /opt/karyahr
 
 if [ ! -f .env.uat ]; then
-  JWT_KEY=`$(openssl rand -hex 32)
-  ENC_KEY=`$(openssl rand -hex 32)
-  DEMO_PW="KaryaUAT@`$(openssl rand -hex 3)"
-  cat > .env.uat <<EOF
-APP_ENV=staging
-COOKIE_SECURE=$cookieSecureVal
-UAT_SITE_ADDRESS=$DomainName
-JWT_SECRET_KEY=`$JWT_KEY
-ENVELOPE_ENCRYPTION_KEY=`$ENC_KEY
-UAT_DEMO_CREDENTIAL=`$DEMO_PW
-EOF
+  echo "Missing /opt/karyahr/.env.uat. Provision required secrets before deploy."
+  exit 1
 fi
+require_secret() {
+  key="`$1"
+  if ! grep -q "^`${key}=." .env.uat; then
+    echo "Missing required secret key `${key} in .env.uat"
+    exit 1
+  fi
+}
+require_secret JWT_SECRET_KEY
+require_secret ENVELOPE_ENCRYPTION_KEY
+require_secret APP_DB_PASSWORD
+require_secret MIGRATOR_DB_PASSWORD
+require_secret REDIS_PASSWORD
+require_secret UAT_DEMO_CREDENTIAL
+require_secret UAT_DEMO_MFA_SECRET
+grep -q '^COOKIE_SECURE=' .env.uat || echo 'COOKIE_SECURE=true' >> .env.uat
 
 sudo docker compose -f docker-compose.uat.yml --env-file .env.uat up -d --build
 for i in `$(seq 1 30); do
@@ -177,7 +183,7 @@ for i in `$(seq 1 30); do
   sleep 2
 done
 curl -fsS http://127.0.0.1/health >/dev/null
-grep UAT_DEMO_CREDENTIAL .env.uat
+echo "UAT deploy finished. Secret values were not printed."
 "@
 
 $lfScriptPath = Join-Path $env:TEMP "karyahr_remote_bootstrap.sh"

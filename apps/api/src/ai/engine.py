@@ -120,9 +120,10 @@ def redact_pii_for_llm(text: str) -> str:
 def evaluate_ai_guardrails(prompt: str) -> tuple[str, str | None]:
     """Intercept prompt injection, SQL exfiltration, and autonomous high-impact HR/payroll actions."""
     norm = " ".join(prompt.strip().lower().split())
+    collapsed = "".join(ch for ch in norm if ch.isalnum() or ch.isspace())
 
     for pat in _INJECTION_PATTERNS:
-        if pat in norm:
+        if pat in collapsed or pat in norm:
             return (
                 "blocked_injection",
                 "Blocked by KaryaHR AI Security Guardrail: Prompt attempts to override authorization, "

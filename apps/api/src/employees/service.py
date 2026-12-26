@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.attendance.service import current_employee_shift, upsert_employee_shift_assignment
 from src.core.database import TenantContext
 from src.core.exceptions import ConflictError, ForbiddenError, NotFoundError, ValidationError
+from src.core.passwords import assert_new_password_policy
 from src.core.redis import AuthVersionStore
 from src.core.security import decrypt_secret, encrypt_secret, hash_password
 from src.employees.bulk_import import parse_and_validate_employee_excel
@@ -165,6 +166,23 @@ async def list_employees(
         stmt = stmt.where(Employee.status == emp_status)
     if employment_type:
         stmt = stmt.where(Employee.employment_type == employment_type)
+
+    tenant_wide = any(
+        "emp.view" in g.permissions and g.data_scope == DataScope.TENANT_ALL for g in grants
+    )
+    dept_ids = {
+        dept_id
+        for g in grants
+        if "emp.view" in g.permissions and g.data_scope == DataScope.DEPT
+        for dept_id in g.scope_dept_ids
+    }
+    self_only = not tenant_wide and not dept_ids and all(
+        g.data_scope == DataScope.SELF for g in grants if "emp.view" in g.permissions
+    )
+    if dept_ids and not tenant_wide:
+        stmt = stmt.where(Employee.dept_id.in_(dept_ids))
+    elif self_only:
+        stmt = stmt.where(Employee.membership_id == ctx.membership_id)
 
     rows = (await session.execute(stmt.order_by(Employee.emp_code))).scalars().all()
 
@@ -537,8 +555,9 @@ async def provision_employee_access(
     if identity is None:
         if not payload.password:
             raise ValidationError(
-                "An initial password (minimum 8 characters) is required when creating a new login account."
+                "An initial password (minimum 12 characters) is required when creating a new login account."
             )
+        assert_new_password_policy(payload.password)
         identity = Identity(
             email=email_norm,
             full_name=f"{emp.first_name} {emp.last_name}".strip(),
@@ -551,6 +570,7 @@ async def provision_employee_access(
         if identity.is_platform_admin:
             raise ForbiddenError("Cannot modify platform administrator credentials.")
         if payload.password:
+            assert_new_password_policy(payload.password)
             identity.password_hash = hash_password(payload.password)
             identity.status = "active"
 

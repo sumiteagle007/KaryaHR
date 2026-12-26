@@ -5,7 +5,8 @@ import { MutationCache, QueryClient, QueryClientProvider, useQuery } from "@tans
 import {
   AUTH_CHANNEL,
   ApiError,
-  TOKEN_STORAGE_KEY,
+  readMemoryAccessToken,
+  writeMemoryAccessToken,
   apiFetch,
   isAccessTokenFresh,
   publishLogout,
@@ -124,17 +125,15 @@ function AuthStateProvider({ children }: { children: React.ReactNode }) {
         if (event.data?.type !== "token") return;
         const nextToken = event.data.token ?? null;
         setTokenState(nextToken);
-        if (nextToken) {
-          window.sessionStorage.setItem(TOKEN_STORAGE_KEY, nextToken);
-        } else {
-          window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+        writeMemoryAccessToken(nextToken);
+        if (!nextToken) {
           queryClient.clear();
         }
       };
     }
 
     void (async () => {
-      const saved = window.sessionStorage.getItem(TOKEN_STORAGE_KEY);
+      const saved = readMemoryAccessToken();
       if (isAccessTokenFresh(saved)) {
         if (!cancelled) {
           setTokenState(saved);
@@ -146,8 +145,6 @@ function AuthStateProvider({ children }: { children: React.ReactNode }) {
       if (cancelled) return;
       if (outcome.status === "refreshed") {
         setTokenState(outcome.token);
-      } else if (outcome.status === "unavailable" && saved) {
-        setTokenState(saved);
       } else {
         setTokenState(null);
       }
@@ -163,10 +160,8 @@ function AuthStateProvider({ children }: { children: React.ReactNode }) {
 
   const setToken = React.useCallback((nextToken: string | null) => {
     setTokenState(nextToken);
-    if (nextToken) {
-      window.sessionStorage.setItem(TOKEN_STORAGE_KEY, nextToken);
-    } else {
-      window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+    writeMemoryAccessToken(nextToken);
+    if (!nextToken) {
       queryClient.clear();
       publishLogout();
     }
@@ -178,7 +173,7 @@ function AuthStateProvider({ children }: { children: React.ReactNode }) {
     if (expiresAt == null) return;
 
     const refreshIfNeeded = () => {
-      const current = window.sessionStorage.getItem(TOKEN_STORAGE_KEY);
+      const current = readMemoryAccessToken();
       if (!isAccessTokenFresh(current, REFRESH_LEAD_MS)) {
         void refreshAccessToken();
       }

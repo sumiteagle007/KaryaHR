@@ -31,6 +31,7 @@ export function SupportAccessPanel() {
   const [reason, setReason] = React.useState("");
   const [accessLevel, setAccessLevel] = React.useState<"read_only" | "edit">("read_only");
   const [durationHours, setDurationHours] = React.useState<4 | 24>(4);
+  const [mfaCode, setMfaCode] = React.useState("");
   const canManageSupport = Boolean(me?.permissions.includes("support_access.view"));
 
   const grantsQuery = useQuery({
@@ -49,6 +50,7 @@ export function SupportAccessPanel() {
           access_level: accessLevel,
           duration_hours: durationHours,
           reason,
+          mfa_code: accessLevel === "edit" ? mfaCode : undefined,
         }),
       }),
     onSuccess: () => {
@@ -129,10 +131,27 @@ export function SupportAccessPanel() {
             <option value={4}>4 hours</option>
             <option value={24}>24 hours</option>
           </select>
-          <Button type="submit" loading={createGrant.isPending} disabled={reason.trim().length < 5}>
+          <Button
+            type="submit"
+            loading={createGrant.isPending}
+            disabled={reason.trim().length < 5 || (accessLevel === "edit" && mfaCode.trim().length < 6)}
+          >
             Grant
           </Button>
         </div>
+        {accessLevel === "edit" && (
+          <div className="md:col-span-2">
+            <Input
+              label="Authenticator code"
+              required
+              minLength={6}
+              maxLength={8}
+              placeholder="Owner MFA code required for edit access"
+              value={mfaCode}
+              onChange={(event) => setMfaCode(event.target.value)}
+            />
+          </div>
+        )}
       </form>
 
       <div className="mt-5">

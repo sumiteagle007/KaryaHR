@@ -469,10 +469,18 @@ async def list_privacy_safe_directory(
         )
         .order_by(Employee.first_name.asc(), Employee.last_name.asc())
     )
+    from src.identity.dependencies import list_visible_employee_ids, load_actor_grants
+    from src.identity.rbac import DataScope
+
+    grants = await load_actor_grants(session, ctx)
+    tenant_wide = any(g.data_scope == DataScope.TENANT_ALL and "org.view" in g.permissions for g in grants)
+    visible_ids = None if tenant_wide else await list_visible_employee_ids(session, ctx, "emp.view")
     rows = (await session.execute(stmt)).all()
     q = (search or "").strip().lower()
     results: list[DirectoryMemberResponse] = []
     for emp, branch_name, dept_name, desig_name in rows:
+        if visible_ids is not None and emp.id not in visible_ids:
+            continue
         full_name = f"{emp.first_name} {emp.last_name}".strip()
         if q and not any(
             q in text_val.lower()

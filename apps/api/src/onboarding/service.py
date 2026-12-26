@@ -17,8 +17,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.config import settings
-from src.core.database import TenantContext, activate_tenant_rls
+from src.core.database import TenantContext, activate_auth_bootstrap, activate_tenant_rls
 from src.core.exceptions import ConflictError, ForbiddenError, NotFoundError, ValidationError
+from src.core.kyc_vault import decrypt_kyc_payload, encrypt_kyc_payload, mask_kyc_payload
 from src.core.security import encrypt_secret, hash_password
 from src.employees.models import DpdpConsent, Employee, EmployeeJobHistory, EmployeeSensitiveData
 from src.employees.service import _next_emp_code
@@ -99,7 +100,7 @@ def _pre_joiner_response(
         full_name=pj.full_name,
         expected_doj=pj.expected_doj,
         status=pj.status,
-        submitted_data=dict(pj.submitted_data_jsonb or {}),
+        submitted_data=mask_kyc_payload(dict(pj.submitted_data_jsonb or {})),
         converted_employee_id=pj.converted_employee_id,
         invite_token=invite_token,
         invite_url=invite_url,
@@ -212,7 +213,7 @@ async def create_pre_joiner(
     await session.flush()
     invite_url = await deliver_pre_joiner_invite(pj, raw_token)
     await session.flush()
-    return _pre_joiner_response(pj, invite_token=raw_token, invite_url=invite_url)
+    return _pre_joiner_response(pj, invite_url=invite_url if pj.invite_email_status == "failed" else None)
 
 
 async def list_pre_joiners(session: AsyncSession, ctx: TenantContext) -> list[PreJoinerResponse]:
@@ -249,7 +250,7 @@ async def resend_pre_joiner_invite(
     pj.updated_by = ctx.identity_id
     invite_url = await deliver_pre_joiner_invite(pj, raw_token)
     await session.flush()
-    return _pre_joiner_response(pj, invite_token=raw_token, invite_url=invite_url)
+    return _pre_joiner_response(pj, invite_url=invite_url if pj.invite_email_status == "failed" else None)
 
 
 async def get_public_pre_joiner_portal(
@@ -259,6 +260,7 @@ async def get_public_pre_joiner_portal(
     tenant_id: uuid.UUID,
     invite_token: str,
 ) -> PublicPreJoinerPortalResponse:
+    await activate_auth_bootstrap(session)
     await activate_tenant_rls(session, tenant_id=tenant_id)
     pj = (
         await session.execute(
@@ -315,7 +317,7 @@ async def submit_pre_joiner_kyc(
     submitted = dict(payload.submitted_data)
     submitted["dpdp_consent"] = True
     submitted["dpdp_notice_version"] = settings.dpdp_notice_version
-    pj.submitted_data_jsonb = submitted
+    pj.submitted_data_jsonb = encrypt_kyc_payload(submitted)
     pj.status = "docs_submitted"
     pj.updated_by = ctx.identity_id
     await session.flush()
@@ -328,6 +330,7 @@ async def submit_public_pre_joiner_kyc(
     payload: PublicPreJoinerKycSubmitRequest,
 ) -> PublicPreJoinerKycResponse:
     """BUG-107 / REQ-ONB-001: Public token-authenticated Pre-Joiner KYC submission (no HR login required)."""
+    await activate_auth_bootstrap(session)
     await activate_tenant_rls(session, tenant_id=payload.tenant_id)
     pj = (
         await session.execute(
@@ -356,7 +359,7 @@ async def submit_public_pre_joiner_kyc(
     submitted = dict(payload.submitted_data)
     submitted["dpdp_consent"] = True
     submitted["dpdp_notice_version"] = settings.dpdp_notice_version
-    pj.submitted_data_jsonb = submitted
+    pj.submitted_data_jsonb = encrypt_kyc_payload(submitted)
     pj.status = "docs_submitted"
     await session.flush()
     return PublicPreJoinerKycResponse(id=pj.id, full_name=pj.full_name, status=pj.status)
@@ -379,6 +382,7 @@ async def convert_pre_joiner_to_employee(
     if pj.status == "converted":
         raise ConflictError("Pre-joiner is already converted to an employee.", code="ALREADY_CONVERTED")
 
+    sub_plain = decrypt_kyc_payload(dict(pj.submitted_data_jsonb or {}))
     name_parts = pj.full_name.strip().split(" ", 1)
     first_name = name_parts[0]
     last_name = name_parts[1] if len(name_parts) > 1 else "-"
@@ -446,7 +450,7 @@ async def convert_pre_joiner_to_employee(
                 )
             )
 
-    sub = dict(pj.submitted_data_jsonb or {})
+    sub = sub_plain
     emp = Employee(
         tenant_id=ctx.tenant_id,
         legal_entity_id=pj.legal_entity_id,

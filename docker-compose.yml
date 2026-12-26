@@ -7,6 +7,7 @@ services:
       POSTGRES_USER: karyahr_migrator
       POSTGRES_PASSWORD: karyahr_migrator_dev_secret
       POSTGRES_DB: karyahr
+      APP_DB_PASSWORD: karyahr_app_dev_secret
     ports:
       - "5432:5432"
     volumes:

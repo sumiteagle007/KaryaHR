@@ -208,7 +208,7 @@ class SsoProviderResponse(BaseModel):
 class SsoDiscoverRequest(BaseModel):
     tenant_slug: str = Field(..., min_length=2, max_length=80)
     email: EmailStr
-    redirect_uri: str = Field(..., min_length=10, max_length=500)
+    redirect_uri: str | None = Field(default=None, max_length=500)
 
 
 class SsoDiscoverResponse(BaseModel):

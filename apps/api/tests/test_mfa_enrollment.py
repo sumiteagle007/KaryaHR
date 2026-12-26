@@ -25,11 +25,19 @@ class _IdentitySession:
     def __init__(self, identity: SimpleNamespace) -> None:
         self.identity = identity
 
-    async def execute(self, stmt: object) -> SimpleNamespace:
+    async def execute(self, stmt: object, params: object | None = None) -> SimpleNamespace:
+        _ = (stmt, params)
         return SimpleNamespace(
             scalar_one=lambda: self.identity,
             scalar_one_or_none=lambda: self.identity,
+            all=lambda: [],
         )
+
+    def add(self, _obj: object) -> None:
+        return None
+
+    async def flush(self) -> None:
+        return None
 
 
 def _identity(*, mfa_enabled: bool = False) -> SimpleNamespace:

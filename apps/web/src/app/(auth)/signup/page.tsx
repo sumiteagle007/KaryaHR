@@ -23,7 +23,7 @@ const signupSchema = z.object({
     .regex(/^[a-z0-9-]+$/, "Use lowercase letters, numbers, and hyphens only."),
   owner_name: z.string().min(2, "Your full name is required."),
   owner_email: z.string().email("Enter a valid email address."),
-  password: z.string().min(10, "Password must be at least 10 characters."),
+  password: z.string().min(12, "Password must be at least 12 characters."),
   plan_code: z.enum(["starter", "growth", "scale"]),
   gstin: z.string().optional(),
 });
@@ -138,7 +138,7 @@ export default function SignupPage() {
               label="Password"
               type="password"
               required
-              helperText="Minimum 10 characters. MFA will be enforced for Owner/Payroll roles."
+              helperText="Minimum 12 characters, with letters and numbers. MFA will be enforced for Owner/Payroll roles."
               error={errors.password?.message}
               {...register("password")}
             />

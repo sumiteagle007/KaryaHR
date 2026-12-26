@@ -21,7 +21,8 @@ function PreJoinerJoinForm() {
   const params = useParams<{ id: string }>();
   const search = useSearchParams();
   const tenantId = search.get("tenant") ?? "";
-  const token = search.get("token") ?? "";
+  const tokenFromUrl = search.get("token") ?? "";
+  const [token, setToken] = React.useState(tokenFromUrl);
 
   const [portal, setPortal] = React.useState<PortalInfo | null>(null);
   const [loadError, setLoadError] = React.useState<string | null>(null);
@@ -39,13 +40,25 @@ function PreJoinerJoinForm() {
   const [dpdpConsent, setDpdpConsent] = React.useState(false);
 
   React.useEffect(() => {
+    if (tokenFromUrl) {
+      setToken(tokenFromUrl);
+      const next = new URLSearchParams(search.toString());
+      next.delete("token");
+      const suffix = next.toString();
+      window.history.replaceState(null, "", suffix ? `${window.location.pathname}?${suffix}` : window.location.pathname);
+    }
+  }, [search, tokenFromUrl]);
+
+  React.useEffect(() => {
     if (!params.id || !tenantId || !token) {
       setLoadError("This KYC link is incomplete. Ask HR to resend the invitation.");
       setLoading(false);
       return;
     }
-    const query = new URLSearchParams({ tenant_id: tenantId, token });
-    void apiFetch<PortalInfo>(`/onboarding/public/pre-joiners/${params.id}?${query.toString()}`)
+    void apiFetch<PortalInfo>(`/onboarding/public/pre-joiners/${params.id}/portal`, {
+      method: "POST",
+      body: JSON.stringify({ tenant_id: tenantId, invite_token: token }),
+    })
       .then((data) => {
         setPortal(data);
         if (data.status === "docs_submitted" || data.status === "converted") {

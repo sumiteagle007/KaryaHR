@@ -19,6 +19,7 @@ class AsyncRedisLike(Protocol):
     def sadd(self, name: str, *values: str) -> Any: ...
     def smembers(self, name: str) -> Any: ...
     def expire(self, name: str, time: int) -> Any: ...
+    def incr(self, name: str) -> Any: ...
 
 
 class AuthVersionStore:
@@ -63,6 +64,22 @@ class AuthVersionStore:
     def _selfie_grant_key(tenant_id: uuid.UUID, s3_key: str) -> str:
         return f"selfie_grant:{tenant_id}:{s3_key}"
 
+    @staticmethod
+    def _refresh_reuse_key(jti: str) -> str:
+        return f"refresh_reuse:{jti}"
+
+    @staticmethod
+    def _totp_step_key(identity_id: uuid.UUID) -> str:
+        return f"totp_step:{identity_id}"
+
+    @staticmethod
+    def _sso_state_key(state: str) -> str:
+        return f"sso_state:{state}"
+
+    @staticmethod
+    def _access_deny_key(jti: str) -> str:
+        return f"access_deny:{jti}"
+
     async def set_auth_version(
         self, tenant_id: uuid.UUID, identity_id: uuid.UUID, auth_version: int
     ) -> None:
@@ -101,8 +118,44 @@ class AuthVersionStore:
     async def is_refresh_jti_active(self, jti: str) -> bool:
         return await self._client.get(self._refresh_key(jti)) is not None
 
-    async def revoke_refresh_jti(self, jti: str) -> None:
+    async def revoke_refresh_jti(self, jti: str, *, identity_id: uuid.UUID | None = None) -> None:
         await self._client.delete(self._refresh_key(jti))
+        if identity_id is not None:
+            await self._client.set(self._refresh_reuse_key(jti), str(identity_id), ex=7 * 86400)
+
+    async def reused_refresh_identity(self, jti: str) -> uuid.UUID | None:
+        raw = await self._client.get(self._refresh_reuse_key(jti))
+        if raw is None:
+            return None
+        value = raw.decode("utf-8") if isinstance(raw, bytes) else str(raw)
+        return uuid.UUID(value)
+
+    async def remember_totp_step(self, identity_id: uuid.UUID, timestep: int) -> bool:
+        """Return False when this timestep was already accepted (replay)."""
+        key = self._totp_step_key(identity_id)
+        raw = await self._client.get(key)
+        if raw is not None:
+            last = int(raw.decode("utf-8") if isinstance(raw, bytes) else raw)
+            if timestep <= last:
+                return False
+        await self._client.set(key, str(timestep), ex=120)
+        return True
+
+    async def store_sso_state(self, state: str, payload: str, *, ttl_seconds: int = 600) -> None:
+        await self._client.set(self._sso_state_key(state), payload, ex=ttl_seconds)
+
+    async def pop_sso_state(self, state: str) -> str | None:
+        raw = await self._client.get(self._sso_state_key(state))
+        if raw is None:
+            return None
+        await self._client.delete(self._sso_state_key(state))
+        return raw.decode("utf-8") if isinstance(raw, bytes) else str(raw)
+
+    async def deny_access_jti(self, jti: str, *, ttl_seconds: int) -> None:
+        await self._client.set(self._access_deny_key(jti), "1", ex=max(1, ttl_seconds))
+
+    async def is_access_jti_denied(self, jti: str) -> bool:
+        return await self._client.get(self._access_deny_key(jti)) is not None
 
     async def revoke_all_refresh_jtis(self, identity_id: uuid.UUID) -> None:
         ident_key = self._identity_refresh_key(identity_id)
@@ -121,9 +174,10 @@ class AuthVersionStore:
     async def record_failed_attempt(
         self, scope: str, identifier: str, *, ttl_seconds: int = 300
     ) -> int:
-        current = await self.get_failed_attempts(scope, identifier)
-        nxt = current + 1
-        await self._client.set(self._rate_key(scope, identifier), str(nxt), ex=ttl_seconds)
+        key = self._rate_key(scope, identifier)
+        nxt = int(await self._client.incr(key))
+        if nxt == 1:
+            await self._client.expire(key, ttl_seconds)
         return nxt
 
     async def clear_failed_attempts(self, scope: str, identifier: str) -> None:

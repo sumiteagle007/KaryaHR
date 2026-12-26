@@ -36,9 +36,11 @@ from src.platform.models import Tenant
 def _rows_to_csv_bytes(columns: list[str], rows: list[dict[str, Any]]) -> bytes:
     buf = io.StringIO()
     writer = csv.writer(buf, lineterminator="\n")
-    writer.writerow(columns)
+    from src.core.csv_safe import sanitize_csv_row
+
+    writer.writerow(sanitize_csv_row(list(columns)))
     for r in rows:
-        writer.writerow([str(r.get(c, "")) if r.get(c) is not None else "" for c in columns])
+        writer.writerow(sanitize_csv_row([r.get(c, "") if r.get(c) is not None else "" for c in columns]))
     return buf.getvalue().encode("utf-8")
 
 

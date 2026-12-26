@@ -492,9 +492,9 @@ export default function LoginPage() {
                 label="New Password"
                 type="password"
                 required
-                minLength={10}
+                minLength={12}
                 autoComplete="new-password"
-                helperText="Minimum 10 characters. The temporary password cannot be reused."
+                helperText="Minimum 12 characters, with letters and numbers. The temporary password cannot be reused."
                 value={changedPassword}
                 onChange={(e) => setChangedPassword(e.target.value)}
               />
@@ -555,8 +555,8 @@ export default function LoginPage() {
                 label="New Password"
                 type="password"
                 required
-                minLength={10}
-                helperText="Minimum 10 characters. All active sessions will be re-authenticated."
+                minLength={12}
+                helperText="Minimum 12 characters, with letters and numbers. All active sessions will be re-authenticated."
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
               />

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 import uuid
 from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
@@ -888,6 +889,11 @@ async def record_punch(
             )
 
     server_now = datetime.now(UTC)
+    await session.execute(
+        select(Employee.id)
+        .where(Employee.id == emp.id, Employee.tenant_id == ctx.tenant_id)
+        .with_for_update()
+    )
     punch_time = payload.client_punch_utc or server_now
     drift_mins, ver_status = evaluate_offline_drift(
         client_punch_utc=punch_time,
@@ -1018,20 +1024,41 @@ async def ingest_biometric_push(
     tenant_id: uuid.UUID,
     raw_api_key: str,
     payload: BiometricPushRequest,
+    timestamp_header: str | None = None,
+    signature_header: str | None = None,
+    raw_body: bytes | None = None,
 ) -> BiometricPushResponse:
-    key_hash = hashlib.sha256(raw_api_key.encode("utf-8")).hexdigest()
     device_key = (
         await session.execute(
             select(BiometricApiKey).where(
                 BiometricApiKey.tenant_id == tenant_id,
                 BiometricApiKey.device_id == payload.device_id,
-                BiometricApiKey.key_hash == key_hash,
                 BiometricApiKey.revoked_at.is_(None),
             )
         )
     ).scalar_one_or_none()
-    if device_key is None:
+    key_hash = hashlib.sha256(raw_api_key.encode("utf-8")).hexdigest()
+    if device_key is None or not hmac.compare_digest(device_key.key_hash, key_hash):
         raise ForbiddenError("Invalid or revoked biometric device API key.", code="INVALID_BIOMETRIC_KEY")
+    if not timestamp_header or not signature_header or raw_body is None:
+        raise ForbiddenError(
+            "Biometric pushes must include a timestamp and HMAC signature.",
+            code="BIOMETRIC_SIGNATURE_REQUIRED",
+        )
+    try:
+        ts = int(timestamp_header)
+    except ValueError as exc:
+        raise ForbiddenError("Invalid biometric timestamp.", code="BIOMETRIC_SIGNATURE_INVALID") from exc
+    now_unix = int(datetime.now(UTC).timestamp())
+    if abs(now_unix - ts) > 300:
+        raise ForbiddenError("Biometric timestamp is outside the allowed window.", code="BIOMETRIC_REPLAY")
+    expected = hmac.new(
+        raw_api_key.encode("utf-8"),
+        f"{ts}.".encode() + raw_body,
+        hashlib.sha256,
+    ).hexdigest()
+    if not hmac.compare_digest(expected, signature_header.strip()):
+        raise ForbiddenError("Invalid biometric signature.", code="BIOMETRIC_SIGNATURE_INVALID")
 
     accepted = 0
     deduped = 0
@@ -1047,6 +1074,11 @@ async def ingest_biometric_push(
             )
         ).scalar_one_or_none()
         if emp is None:
+            continue
+        punch_ts = item.punch_time_utc
+        if punch_ts.tzinfo is None:
+            punch_ts = punch_ts.replace(tzinfo=UTC)
+        if abs((datetime.now(UTC) - punch_ts).total_seconds()) > 15 * 60:
             continue
 
         existing = (

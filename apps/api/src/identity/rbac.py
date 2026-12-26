@@ -52,7 +52,7 @@ class RoleTemplate:
     sensitive_flags: tuple[str, ...] = ()
 
 
-# Company Admin grant. Department Head uses the same tenant-wide admin access, without employee create.
+# Company Admin grant. Department Head is department-scoped and cannot administer the tenant.
 COMPANY_ADMIN_PERMISSIONS: tuple[str, ...] = (
     "billing.view", "billing.edit", "billing.export",
     "support_access.view", "support_access.create", "support_access.edit", "support_access.delete",
@@ -75,8 +75,18 @@ COMPANY_ADMIN_PERMISSIONS: tuple[str, ...] = (
     "production.assign", "production.catalog", "production.catalog.global",
     "production.audit", "production.export",
 )
-DEPT_HEAD_PERMISSIONS: tuple[str, ...] = tuple(
-    permission for permission in COMPANY_ADMIN_PERMISSIONS if permission != "emp.create"
+DEPT_HEAD_PERMISSIONS: tuple[str, ...] = (
+    "org.view",
+    "emp.view", "emp.edit", "emp.export",
+    "attendance.view", "attendance.edit", "attendance.approve", "attendance.export",
+    "leave.view", "leave.approve", "leave.export",
+    "expense.view", "expense.approve",
+    "exit.view", "exit.approve",
+    "recruitment.view", "recruitment.feedback",
+    "performance.view", "performance.edit", "performance.approve",
+    "ai.copilot.use", "ai.analytics.query",
+    "reports.view", "reports.export",
+    "production.view", "production.approve", "production.export",
 )
 
 # All 10 tenant role templates matching Deliverable 4 (Platform Super Admin is global is_platform_admin)
@@ -137,7 +147,7 @@ DEFAULT_ROLE_TEMPLATES: tuple[RoleTemplate, ...] = (
         code="hr_head",
         name="HR Head",
         default_scope=DataScope.TENANT_ALL,
-        requires_mfa=False,
+        requires_mfa=True,
         permissions=(
             "org.view", "org.create", "org.edit",
             "roles.view", "roles.create",
@@ -165,7 +175,7 @@ DEFAULT_ROLE_TEMPLATES: tuple[RoleTemplate, ...] = (
         code="hr_executive",
         name="HR Executive",
         default_scope=DataScope.SCOPED,
-        requires_mfa=False,
+        requires_mfa=True,
         permissions=(
             "org.view",
             "roles.view", "roles.create",
@@ -243,7 +253,7 @@ DEFAULT_ROLE_TEMPLATES: tuple[RoleTemplate, ...] = (
     RoleTemplate(
         code="dept_head",
         name="Department Head",
-        default_scope=DataScope.TENANT_ALL,
+        default_scope=DataScope.DEPT,
         requires_mfa=True,
         permissions=DEPT_HEAD_PERMISSIONS,
     ),
@@ -427,14 +437,13 @@ def assert_no_privilege_escalation(
         )
 
 
-# Membership role assignment. Department Head keeps the access already used to manage logins.
+# Membership role assignment. Department Head cannot assign tenant-wide workspace roles.
 WORKSPACE_ROLE_ASSIGNERS: frozenset[str] = frozenset(
     {
         "company_owner",
         "company_admin",
         "hr_head",
         "hr_executive",
-        "dept_head",
     }
 )
 OWNER_ONLY_ASSIGNABLE_ROLES: frozenset[str] = frozenset(

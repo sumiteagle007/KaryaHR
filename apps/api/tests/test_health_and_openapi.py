@@ -107,7 +107,7 @@ def test_openapi_schema_exports_sprint1_routes() -> None:
         "/api/v1/onboarding/pre-joiners",
         "/api/v1/onboarding/pre-joiners/{pre_joiner_id}/resend",
         "/api/v1/attendance/od",
-        "/api/v1/onboarding/public/pre-joiners/{pre_joiner_id}",
+        "/api/v1/onboarding/public/pre-joiners/{pre_joiner_id}/portal",
         "/api/v1/onboarding/tasks",
         "/api/v1/onboarding/assets",
         "/api/v1/onboarding/asset-types",

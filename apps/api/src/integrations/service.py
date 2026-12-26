@@ -13,7 +13,7 @@ import socket
 import urllib.error
 import urllib.request
 import uuid
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any
 from urllib.parse import urlparse
@@ -33,7 +33,6 @@ from src.integrations.engine import (
     build_balanced_payroll_jv,
     build_direct_payout_payload,
     build_sso_authorization_url,
-    mint_scoped_api_key,
     normalize_e164_phone,
     project_custom_report_columns,
     render_tally_prime_xml,
@@ -498,50 +497,15 @@ async def create_api_key(
     grants = await load_actor_grants(session, ctx)
     perms = {p for g in grants for p in g.permissions}
     flags = {f for g in grants for f in g.sensitive_flags}
-    checked_scopes = validate_api_key_scopes(
+    validate_api_key_scopes(
         payload.scopes,
         actor_permissions=perms,
         actor_sensitive_flags=flags,
     )
 
-    raw_key, prefix, key_hash = mint_scoped_api_key()
-    now = datetime.now(UTC)
-    exp = now + timedelta(days=payload.expires_in_days) if payload.expires_in_days else None
-
-    rec = PublicApiKey(
-        tenant_id=ctx.tenant_id,
-        created_by_membership_id=ctx.membership_id,
-        name=payload.name.strip(),
-        key_prefix=prefix,
-        key_hash=key_hash,
-        scopes_jsonb=checked_scopes,
-        expires_at=exp,
-        created_by=ctx.identity_id,
-        updated_by=ctx.identity_id,
-    )
-    session.add(rec)
-    await session.flush()
-
-    await write_audit_log(
-        session=session,
-        tenant_id=ctx.tenant_id,
-        actor_identity_id=ctx.identity_id,
-        action="integrations.api_key.created",
-        entity_type="public_api_key",
-        entity_id=rec.id,
-        after_jsonb={"name": rec.name, "key_prefix": rec.key_prefix, "scopes": checked_scopes},
-        support_grant_id=ctx.support_grant_id,
-    )
-
-    return PublicApiKeyResponse(
-        id=rec.id,
-        name=rec.name,
-        key_prefix=rec.key_prefix,
-        scopes=checked_scopes,
-        raw_api_key=raw_key,
-        expires_at=rec.expires_at,
-        revoked_at=rec.revoked_at,
-        created_at=rec.created_at,
+    raise ForbiddenError(
+        "Public API key minting is disabled until a scoped request authenticator is enabled.",
+        code="API_KEY_MINTING_DISABLED",
     )
 
 
@@ -663,7 +627,7 @@ async def create_webhook(
     )
 
 
-def _assert_webhook_host_resolves_public(url: str) -> None:
+def _assert_webhook_host_resolves_public(url: str) -> str:
     host = (urlparse(url).hostname or "").strip().lower()
     try:
         addrinfo = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
@@ -672,6 +636,7 @@ def _assert_webhook_host_resolves_public(url: str) -> None:
             "Webhook host could not be resolved.",
             code="WEBHOOK_HOST_UNRESOLVED",
         ) from exc
+    public_ips: list[str] = []
     for info in addrinfo:
         ip_obj = ipaddress.ip_address(info[4][0])
         if (
@@ -681,11 +646,19 @@ def _assert_webhook_host_resolves_public(url: str) -> None:
             or ip_obj.is_multicast
             or ip_obj.is_reserved
             or ip_obj.is_unspecified
+            or getattr(ip_obj, "is_site_local", False)
         ):
             raise ForbiddenError(
                 "Webhook host resolves to a private or reserved address.",
                 code="WEBHOOK_SSRF_BLOCKED",
             )
+        public_ips.append(str(ip_obj))
+    if not public_ips:
+        raise ForbiddenError(
+            "Webhook host resolves to a private or reserved address.",
+            code="WEBHOOK_SSRF_BLOCKED",
+        )
+    return public_ips[0]
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -693,13 +666,17 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def _post_webhook_ping(url: str, body: bytes, signature_header: str) -> str:
+def _post_webhook_ping(url: str, body: bytes, signature_header: str, pinned_ip: str) -> str:
+    parsed = urlparse(url)
+    host = parsed.hostname or ""
+    pinned_url = url.replace(host, pinned_ip, 1)
     request = urllib.request.Request(  # noqa: S310
-        url,
+        pinned_url,
         data=body,
         method="POST",
         headers={
             "Content-Type": "application/json",
+            "Host": host,
             "X-KaryaHR-Signature": signature_header,
             "User-Agent": "KaryaHR-Webhook/1.0",
         },
@@ -732,7 +709,7 @@ async def dispatch_test_webhook(
         raise NotFoundError("Webhook endpoint not found.")
 
     checked_url = validate_webhook_target_url(ep.target_url)
-    _assert_webhook_host_resolves_public(checked_url)
+    pinned_ip = _assert_webhook_host_resolves_public(checked_url)
     now = datetime.now(UTC)
     signing_key = decrypt_secret(ep.secret_enc)
     ping_payload = {
@@ -745,7 +722,7 @@ async def dispatch_test_webhook(
 
     body = json.dumps(ping_payload, separators=(",", ":"), sort_keys=True).encode("utf-8")
     delivery_status = await asyncio.to_thread(
-        _post_webhook_ping, checked_url, body, sig_header
+        _post_webhook_ping, checked_url, body, sig_header, pinned_ip
     )
 
     deliv = WebhookDelivery(
@@ -896,9 +873,11 @@ async def export_custom_report_csv(
     res = await execute_custom_report(session, ctx, definition_id)
     buf = io.StringIO()
     writer = csv.writer(buf, lineterminator="\n")
-    writer.writerow(res.columns)
+    from src.core.csv_safe import sanitize_csv_row
+
+    writer.writerow(sanitize_csv_row(list(res.columns)))
     for row in res.rows:
-        writer.writerow([str(row.get(c, "")) for c in res.columns])
+        writer.writerow(sanitize_csv_row([row.get(c, "") for c in res.columns]))
     return buf.getvalue()
 
 
@@ -1190,6 +1169,9 @@ async def discover_public_sso(
     session: AsyncSession,
     payload: SsoDiscoverRequest,
 ) -> SsoDiscoverResponse:
+    from src.core.database import activate_auth_bootstrap
+
+    await activate_auth_bootstrap(session)
     tenant = (
         await session.execute(
             select(Tenant).where(
@@ -1220,12 +1202,29 @@ async def discover_public_sso(
         (p for p in providers if domain in set(p.allowed_domains_jsonb or [])),
         providers[0],
     )
-    auth_url, state = build_sso_authorization_url(
+    from src.core.config import settings
+    from src.core.redis import get_auth_store
+
+    allowed_redirect = settings.sso_redirect_uri
+    if payload.redirect_uri and payload.redirect_uri.strip() != allowed_redirect:
+        raise ForbiddenError("SSO redirect URI is not allowlisted.", code="SSO_REDIRECT_REJECTED")
+    auth_url, state, nonce, verifier = build_sso_authorization_url(
         authorization_endpoint=matched.authorization_endpoint,
         client_id=matched.client_id,
-        redirect_uri=payload.redirect_uri.strip(),
+        redirect_uri=allowed_redirect,
         email=email_str,
         allowed_domains=list(matched.allowed_domains_jsonb or []),
+    )
+    await get_auth_store().store_sso_state(
+        state,
+        json.dumps(
+            {
+                "nonce": nonce,
+                "verifier": verifier,
+                "tenant_id": str(tenant.id),
+                "email": email_str,
+            }
+        ),
     )
     return SsoDiscoverResponse(
         provider_type=matched.provider_type,
@@ -1234,3 +1233,15 @@ async def discover_public_sso(
         authorization_url=auth_url,
         state=state,
     )
+
+
+async def complete_public_sso_callback(*, state: str, code: str) -> dict[str, str]:
+    from src.core.redis import get_auth_store
+
+    stored = await get_auth_store().pop_sso_state(state)
+    if stored is None:
+        raise ForbiddenError("SSO state is missing or expired.", code="SSO_STATE_INVALID")
+    payload = json.loads(stored)
+    if not payload.get("verifier") or not payload.get("nonce") or not code.strip():
+        raise ForbiddenError("SSO callback is incomplete.", code="SSO_STATE_INVALID")
+    return {"status": "sso_callback_verified"}

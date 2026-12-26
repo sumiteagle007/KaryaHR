@@ -681,6 +681,7 @@ async def ask_copilot(
                 "Try one of the suggested prompts below for policies, leaves, attendance, or analytics."
             )
 
+    answer_md = redact_pii_for_llm(answer_md)
     assistant_msg = AiMessage(
         tenant_id=ctx.tenant_id,
         conversation_id=conv.id,

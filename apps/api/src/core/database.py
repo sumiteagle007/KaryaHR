@@ -58,8 +58,15 @@ def get_session_factory() -> async_sessionmaker[AsyncSession]:
     return _session_factory
 
 
+async def activate_auth_bootstrap(session: AsyncSession) -> None:
+    """Allow identity/platform lookups during login, signup, and seed under FORCE RLS."""
+    dialect = getattr(getattr(session, "bind", None), "dialect", None)
+    if dialect is None or dialect.name == "postgresql":
+        await session.execute(text("SELECT set_config('app.auth_bootstrap', '1', true)"))
+
+
 async def get_platform_db() -> AsyncIterator[AsyncSession]:
-    """Provide an explicit transaction session for non-RLS platform/identity tables.
+    """Provide an explicit transaction session for platform/identity tables.
 
     Callers must inject this with ``Depends(get_platform_db, scope="function")``.
     FastAPI closes request-scoped sessions only after the response is sent, so a

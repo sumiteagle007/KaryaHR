@@ -29,10 +29,10 @@ jobs:
     if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
 
       - name: Authenticate to AWS via GitHub OIDC (No Static Keys)
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
         with:
           role-to-assume: ${{ vars.AWS_CICD_ROLE_ARN || 'arn:aws:iam::717958780642:role/karyahr-github-actions-cicd-role' }}
           aws-region: ${{ env.AWS_REGION }}
@@ -94,6 +94,15 @@ jobs:
               "git reset --hard FETCH_HEAD",
               "if [ ! -f .env.uat ] && [ -f /tmp/.env.uat.cicd.bak ]; then cp -a /tmp/.env.uat.cicd.bak .env.uat; fi",
               "touch .env.uat",
+              "require_secret() { key=\"$1\"; if ! grep -q \"^${key}=.\" .env.uat; then echo \"Missing required secret key ${key} in .env.uat\"; exit 1; fi; }",
+              "require_secret JWT_SECRET_KEY",
+              "require_secret ENVELOPE_ENCRYPTION_KEY",
+              "require_secret APP_DB_PASSWORD",
+              "require_secret MIGRATOR_DB_PASSWORD",
+              "require_secret REDIS_PASSWORD",
+              "require_secret UAT_DEMO_CREDENTIAL",
+              "require_secret UAT_DEMO_MFA_SECRET",
+              "grep -q '^COOKIE_SECURE=' .env.uat || echo 'COOKIE_SECURE=true' >> .env.uat",
               "grep -q '^EMAIL_TRANSPORT=' .env.uat || echo 'EMAIL_TRANSPORT=ses' >> .env.uat",
               "grep -q '^SES_FROM_EMAIL=' .env.uat || echo 'SES_FROM_EMAIL=titansumit007@gmail.com' >> .env.uat",
               "grep -q '^SES_REGION=' .env.uat || echo 'SES_REGION=ap-south-1' >> .env.uat",

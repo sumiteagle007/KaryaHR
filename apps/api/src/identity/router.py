@@ -5,11 +5,11 @@ from __future__ import annotations
 from fastapi import APIRouter, Cookie, Depends, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.core.client_ip import extract_client_ip
 from src.core.config import settings
 from src.core.database import TenantContext, get_platform_db
 from src.core.exceptions import UnauthorizedError
 from src.core.redis import AuthVersionStore, get_auth_store
-from src.core.security import decode_token
 from src.identity.dependencies import (
     get_current_context,
     get_optional_current_context,
@@ -65,12 +65,7 @@ def _set_refresh_cookie(response: Response, refresh_token: str | None) -> None:
 
 
 def _extract_client_ip(request: Request) -> str:
-    forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        return forwarded.split(",")[0].strip() or "unknown"
-    if request.client and request.client.host:
-        return request.client.host
-    return "unknown"
+    return extract_client_ip(request)
 
 
 @router.post("/login", response_model=AuthTokenResponse)
@@ -187,6 +182,7 @@ async def mfa_setup(
 @router.post("/mfa/confirm")
 async def mfa_confirm(
     payload: MfaConfirmSetupRequest,
+    request: Request,
     mfa_challenge_token: str | None = None,
     ctx: TenantContext | None = Depends(get_optional_current_context),
     session: AsyncSession = Depends(get_platform_db, scope="function"),
@@ -198,7 +194,13 @@ async def mfa_confirm(
         identity_id = await assert_current_mfa_challenge(auth_store, mfa_challenge_token)
     else:
         raise UnauthorizedError("Authentication required.")
-    await confirm_mfa_setup(session, identity_id, payload.code, auth_store)
+    await confirm_mfa_setup(
+        session,
+        identity_id,
+        payload.code,
+        auth_store,
+        client_ip=_extract_client_ip(request),
+    )
     return {"status": "mfa_enabled"}
 
 
@@ -259,20 +261,25 @@ async def refresh(
 
 @router.post("/logout")
 async def logout(
+    request: Request,
     response: Response,
     karyahr_refresh_token: str | None = Cookie(default=None),
+    session: AsyncSession = Depends(get_platform_db, scope="function"),
     auth_store: AuthVersionStore = Depends(get_auth_store),
 ) -> dict[str, str]:
-    if karyahr_refresh_token:
-        try:
-            payload = decode_token(karyahr_refresh_token, expected_type="refresh")
-            await auth_store.revoke_refresh_jti(str(payload["jti"]))
-        except UnauthorizedError:
-            try:
-                payload = decode_token(karyahr_refresh_token, expected_type="platform_refresh")
-                await auth_store.revoke_refresh_jti(str(payload["jti"]))
-            except UnauthorizedError:
-                pass
+    from src.identity.service import revoke_session_on_logout
+
+    access_token = None
+    auth_header = request.headers.get("authorization") or ""
+    if auth_header.lower().startswith("bearer "):
+        access_token = auth_header.split(" ", 1)[1].strip()
+    await revoke_session_on_logout(
+        session=session,
+        auth_store=auth_store,
+        refresh_token=karyahr_refresh_token,
+        access_token=access_token,
+        client_ip=_extract_client_ip(request),
+    )
     response.delete_cookie(
         key=_REFRESH_COOKIE_NAME,
         path="/api/v1/auth",

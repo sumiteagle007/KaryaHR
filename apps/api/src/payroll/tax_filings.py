@@ -14,6 +14,7 @@ from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
+from src.core.csv_safe import sanitize_csv_cell
 from src.core.exceptions import ValidationError
 from src.payroll.exports import build_payslip_pdf_bytes
 from src.payroll.statutory import RuleRecord, calculate_monthly_tds, resolve_effective_rule
@@ -165,7 +166,7 @@ def generate_form_24q_bundle(
                 "92B",
                 r.emp_code,
                 traces_pan,
-                r.emp_name.strip(),
+                sanitize_csv_cell(r.emp_name.strip()),
                 r.payment_date.isoformat(),
                 f"{r.taxable_amount_paid:.2f}",
                 f"{base_tax:.2f}",

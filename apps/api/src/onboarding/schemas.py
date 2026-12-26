@@ -56,6 +56,11 @@ class PreJoinerKycSubmitRequest(BaseModel):
     dpdp_consent: bool = False
 
 
+class PublicPreJoinerPortalRequest(BaseModel):
+    tenant_id: uuid.UUID
+    invite_token: str = Field(..., min_length=16, max_length=256)
+
+
 class PublicPreJoinerKycSubmitRequest(BaseModel):
     tenant_id: uuid.UUID
     invite_token: str = Field(..., min_length=16, max_length=256)

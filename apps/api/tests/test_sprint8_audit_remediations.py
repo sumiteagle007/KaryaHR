@@ -46,6 +46,10 @@ def test_bug101_prod_settings_rejects_default_dev_keys_and_terraform_aligns() ->
         app_env="prod",
         jwt_secret_key="real-production-jwt-signing-secret-key-64bytes",
         envelope_encryption_key="real-production-fernet-envelope-key-material-64b",
+        database_url="postgresql+asyncpg://karyahr_app:prod-app-secret@db:5432/karyahr?ssl=require",
+        migration_database_url="postgresql+asyncpg://karyahr_migrator:prod-migrator-secret@db:5432/karyahr?ssl=require",
+        redis_url="rediss://redis:6379/0",
+        celery_broker_url="rediss://redis:6379/1",
     )
     assert valid_prod.app_env == "prod"
 

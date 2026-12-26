@@ -15,8 +15,14 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.config import settings
-from src.core.database import TenantContext, activate_identity_rls, activate_tenant_rls
+from src.core.database import (
+    TenantContext,
+    activate_auth_bootstrap,
+    activate_identity_rls,
+    activate_tenant_rls,
+)
 from src.core.exceptions import ForbiddenError, RateLimitError, UnauthorizedError, ValidationError
+from src.core.passwords import assert_new_password_policy
 from src.core.redis import AuthVersionStore
 from src.core.security import (
     create_access_token,
@@ -30,8 +36,8 @@ from src.core.security import (
     generate_mfa_secret,
     get_totp_uri,
     hash_password,
+    matching_totp_timestep,
     verify_password,
-    verify_totp,
 )
 from src.identity.models import AuditLog, Identity, Role, TenantMembership, UserRoleAssignment
 from src.identity.schemas import (
@@ -57,6 +63,7 @@ logger = logging.getLogger(__name__)
 AUTH_MAX_FAILED_ATTEMPTS = 5
 AUTH_LOCKOUT_WINDOW_SECONDS = 300
 MFA_PENDING_TTL_SECONDS = 600
+EMAIL_LOCKOUT_AFTER = 8
 
 ACCOUNT_ROLE_ORDER = (
     "company_owner",
@@ -276,11 +283,14 @@ async def _refresh_platform_session(
 ) -> tuple[AuthTokenResponse, str]:
     payload = decode_token(refresh_token, expected_type="platform_refresh")
     old_jti = str(payload["jti"])
-    if not await auth_store.is_refresh_jti_active(old_jti):
-        raise UnauthorizedError("Refresh session expired or revoked.", code="REFRESH_REVOKED")
     identity_id = uuid.UUID(str(payload["sub"]))
     token_av = int(payload["av"])
-    await auth_store.revoke_refresh_jti(old_jti)
+    if not await auth_store.is_refresh_jti_active(old_jti):
+        reused_identity = await auth_store.reused_refresh_identity(old_jti)
+        if reused_identity is not None:
+            await auth_store.revoke_all_refresh_jtis(reused_identity)
+        raise UnauthorizedError("Refresh session expired or revoked.", code="REFRESH_REVOKED")
+    await auth_store.revoke_refresh_jti(old_jti, identity_id=identity_id)
     identity = (await session.execute(select(Identity).where(Identity.id == identity_id))).scalar_one_or_none()
     if identity is None or identity.status != "active" or not identity.is_platform_admin:
         raise UnauthorizedError("Refresh session expired or revoked.", code="REFRESH_REVOKED")
@@ -315,10 +325,13 @@ async def _issue_tokens_for_workspace(
 
     await auth_store.set_auth_version(workspace.tenant_id, identity.id, membership.auth_version)
     refresh_jti = str(uuid.uuid4())
+    refresh_ttl = settings.refresh_token_ttl_days * 86400
+    if workspace.requires_mfa:
+        refresh_ttl = min(refresh_ttl, settings.privileged_refresh_token_ttl_hours * 3600)
     await auth_store.store_refresh_jti(
         refresh_jti,
         membership.id,
-        ttl_seconds=settings.refresh_token_ttl_days * 86400,
+        ttl_seconds=refresh_ttl,
         identity_id=identity.id,
     )
 
@@ -361,9 +374,13 @@ async def login_with_password(
     client_ip: str = "unknown",
 ) -> tuple[AuthTokenResponse, str | None]:
     """Authenticate against global identities, enforce brute-force 429 & MFA, and return workspace/JWT."""
+    await activate_auth_bootstrap(session)
     normalized = email.strip().lower()
     rl_bucket = f"{client_ip}:{normalized}"
-    if await auth_store.get_failed_attempts("login", rl_bucket) >= AUTH_MAX_FAILED_ATTEMPTS:
+    if (
+        await auth_store.get_failed_attempts("login", rl_bucket) >= AUTH_MAX_FAILED_ATTEMPTS
+        or await auth_store.get_failed_attempts("login_email", normalized) >= EMAIL_LOCKOUT_AFTER
+    ):
         raise RateLimitError(
             "Too many failed sign-in attempts. Please wait 5 minutes before trying again.",
             retry_after_seconds=AUTH_LOCKOUT_WINDOW_SECONDS,
@@ -379,9 +396,26 @@ async def login_with_password(
         await auth_store.record_failed_attempt(
             "login", rl_bucket, ttl_seconds=AUTH_LOCKOUT_WINDOW_SECONDS
         )
+        await auth_store.record_failed_attempt(
+            "login_email", normalized, ttl_seconds=AUTH_LOCKOUT_WINDOW_SECONDS
+        )
+        if identity is not None:
+            await _audit_auth_event(
+                session,
+                identity_id=identity.id,
+                action="auth.login.failed",
+                client_ip=client_ip,
+            )
         raise UnauthorizedError("Invalid email or password.", code="INVALID_CREDENTIALS")
 
     await auth_store.clear_failed_attempts("login", rl_bucket)
+    await auth_store.clear_failed_attempts("login_email", normalized)
+    await _audit_auth_event(
+        session,
+        identity_id=identity.id,
+        action="auth.login.succeeded",
+        client_ip=client_ip,
+    )
 
     if getattr(identity, "must_change_password", False):
         return (
@@ -506,6 +540,7 @@ async def verify_mfa_challenge(
     code: str,
     client_ip: str = "unknown",
 ) -> tuple[AuthTokenResponse, str | None]:
+    await activate_auth_bootstrap(session)
     identity_id = await assert_current_mfa_challenge(auth_store, challenge_token)
     payload = decode_token(challenge_token, expected_type="mfa_challenge")
     rl_bucket = f"{client_ip}:{identity_id}"
@@ -525,9 +560,12 @@ async def verify_mfa_challenge(
         if not identity.mfa_secret_enc:
             raise UnauthorizedError("MFA is not configured for this account.")
         secret = decrypt_secret(identity.mfa_secret_enc)
-        if not verify_totp(secret, code):
+        if not await _accept_totp(auth_store, identity.id, secret, code):
             await auth_store.record_failed_attempt(
                 "mfa", rl_bucket, ttl_seconds=AUTH_LOCKOUT_WINDOW_SECONDS
+            )
+            await _audit_auth_event(
+                session, identity_id=identity.id, action="auth.mfa.failed", client_ip=client_ip
             )
             raise UnauthorizedError("Invalid 6-digit authentication code.", code="INVALID_MFA_CODE")
         await auth_store.clear_failed_attempts("mfa", rl_bucket)
@@ -542,9 +580,12 @@ async def verify_mfa_challenge(
         raise UnauthorizedError("MFA is not configured for this account.")
 
     secret = decrypt_secret(identity.mfa_secret_enc)
-    if not verify_totp(secret, code):
+    if not await _accept_totp(auth_store, identity.id, secret, code):
         await auth_store.record_failed_attempt(
             "mfa", rl_bucket, ttl_seconds=AUTH_LOCKOUT_WINDOW_SECONDS
+        )
+        await _audit_auth_event(
+            session, identity_id=identity.id, action="auth.mfa.failed", client_ip=client_ip
         )
         raise UnauthorizedError("Invalid 6-digit authentication code.", code="INVALID_MFA_CODE")
 
@@ -630,6 +671,7 @@ async def setup_mfa_for_identity(
     *,
     current_code: str | None = None,
 ) -> MfaSetupResponse:
+    await activate_auth_bootstrap(session)
     identity = (
         await session.execute(select(Identity).where(Identity.id == identity_id))
     ).scalar_one()
@@ -639,7 +681,9 @@ async def setup_mfa_for_identity(
                 "Enter the current authenticator code before replacing MFA.",
                 code="MFA_STEP_UP_REQUIRED",
             )
-        if not verify_totp(decrypt_secret(identity.mfa_secret_enc), current_code):
+        if not await _accept_totp(
+            auth_store, identity.id, decrypt_secret(identity.mfa_secret_enc), current_code
+        ):
             raise UnauthorizedError("Invalid verification code.", code="INVALID_MFA_CODE")
     else:
         pending = await auth_store.get_mfa_pending_secret(identity_id)
@@ -663,18 +707,31 @@ async def confirm_mfa_setup(
     identity_id: uuid.UUID,
     code: str,
     auth_store: AuthVersionStore,
+    *,
+    client_ip: str = "unknown",
 ) -> None:
+    await activate_auth_bootstrap(session)
+    rl_bucket = f"{client_ip}:{identity_id}"
+    if await auth_store.get_failed_attempts("mfa_confirm", rl_bucket) >= AUTH_MAX_FAILED_ATTEMPTS:
+        raise RateLimitError(
+            "Too many invalid authenticator attempts. Please wait 5 minutes before trying again.",
+            retry_after_seconds=AUTH_LOCKOUT_WINDOW_SECONDS,
+        )
     identity = (
         await session.execute(select(Identity).where(Identity.id == identity_id))
     ).scalar_one()
     pending = await auth_store.get_mfa_pending_secret(identity_id)
     if not pending:
         raise UnauthorizedError("Initialize MFA setup before verifying.")
-    if not verify_totp(decrypt_secret(pending), code):
+    if not await _accept_totp(auth_store, identity_id, decrypt_secret(pending), code):
+        await auth_store.record_failed_attempt(
+            "mfa_confirm", rl_bucket, ttl_seconds=AUTH_LOCKOUT_WINDOW_SECONDS
+        )
         raise UnauthorizedError("Invalid verification code.", code="INVALID_MFA_CODE")
     identity.mfa_secret_enc = pending
     identity.mfa_enabled = True
     await auth_store.clear_mfa_pending_secret(identity_id)
+    await auth_store.clear_failed_attempts("mfa_confirm", rl_bucket)
 
 
 async def request_password_reset(
@@ -685,6 +742,7 @@ async def request_password_reset(
     client_ip: str = "unknown",
 ) -> ForgotPasswordResponse:
     """Issue a 15-minute SHA-256 hashed password reset token with brute-force protection (QA-BUG-004)."""
+    await activate_auth_bootstrap(session)
     normalized = email.strip().lower()
     rl_bucket = f"{client_ip}:{normalized}"
     if await auth_store.get_failed_attempts("forgot_pw_req", rl_bucket) >= 10:
@@ -783,6 +841,7 @@ async def reset_password_with_token(
     client_ip: str = "unknown",
 ) -> dict[str, str]:
     """Verify SHA-256 reset token in constant time, rotate Argon2id hash & revoke active sessions."""
+    await activate_auth_bootstrap(session)
     normalized = email.strip().lower()
     rl_bucket = f"{client_ip}:{normalized}"
     if await auth_store.get_failed_attempts("pw_reset_verify", rl_bucket) >= AUTH_MAX_FAILED_ATTEMPTS:
@@ -810,6 +869,7 @@ async def reset_password_with_token(
     if identity is None or identity.status != "active" or identity.is_platform_admin:
         raise UnauthorizedError("Invalid or expired password reset token.", code="INVALID_RESET_TOKEN")
 
+    assert_new_password_policy(new_password)
     identity.password_hash = hash_password(new_password)
     await auth_store.clear_password_reset_hash(normalized)
     await auth_store.clear_failed_attempts("pw_reset_verify", rl_bucket)
@@ -852,6 +912,7 @@ async def change_temporary_password(
     client_ip: str = "unknown",
 ) -> dict[str, str]:
     """Replace a temporary password when the identity is flagged for a first-sign-in change."""
+    await activate_auth_bootstrap(session)
     normalized = email.strip().lower()
     rl_bucket = f"{client_ip}:{normalized}"
     if await auth_store.get_failed_attempts("login", rl_bucket) >= AUTH_MAX_FAILED_ATTEMPTS:
@@ -888,11 +949,25 @@ async def change_temporary_password(
             "Choose a new password that is different from the temporary password.",
             code="PASSWORD_UNCHANGED",
         )
+    assert_new_password_policy(new_password)
 
     identity.password_hash = hash_password(new_password)
     identity.must_change_password = False
     await auth_store.clear_failed_attempts("login", rl_bucket)
     await auth_store.revoke_all_refresh_jtis(identity.id)
+    workspaces = await _load_workspaces_for_identity(session, identity.id)
+    for ws in workspaces:
+        await activate_tenant_rls(session, tenant_id=ws.tenant_id)
+        membership = (
+            await session.execute(
+                select(TenantMembership).where(
+                    TenantMembership.id == ws.membership_id,
+                    TenantMembership.tenant_id == ws.tenant_id,
+                )
+            )
+        ).scalar_one()
+        membership.auth_version += 1
+        await auth_store.set_auth_version(ws.tenant_id, identity.id, membership.auth_version)
     return {"status": "password_changed"}
 
 
@@ -903,6 +978,7 @@ async def switch_tenant_workspace(
     identity_id: uuid.UUID,
     target_tenant_id: uuid.UUID,
 ) -> tuple[AuthTokenResponse, str | None]:
+    await activate_auth_bootstrap(session)
     identity = (await session.execute(select(Identity).where(Identity.id == identity_id))).scalar_one()
     workspaces = await _load_workspaces_for_identity(session, identity_id)
     selected = next((w for w in workspaces if w.tenant_id == target_tenant_id), None)
@@ -945,6 +1021,7 @@ async def switch_account_role(
     tenant_id: uuid.UUID,
     role_code: str,
 ) -> tuple[AuthTokenResponse, str]:
+    await activate_auth_bootstrap(session)
     identity = (await session.execute(select(Identity).where(Identity.id == identity_id))).scalar_one()
     workspaces = await _load_workspaces_for_identity(session, identity_id)
     selected = next((w for w in workspaces if w.tenant_id == tenant_id), None)
@@ -968,6 +1045,7 @@ async def refresh_session(
     auth_store: AuthVersionStore,
     refresh_token: str,
 ) -> tuple[AuthTokenResponse, str]:
+    await activate_auth_bootstrap(session)
     unverified_type = None
     try:
         from src.core.security import decode_token as _decode
@@ -982,13 +1060,28 @@ async def refresh_session(
 
     payload = decode_token(refresh_token, expected_type="refresh")
     old_jti = str(payload["jti"])
-    if not await auth_store.is_refresh_jti_active(old_jti):
-        raise UnauthorizedError("Refresh session expired or revoked.", code="REFRESH_REVOKED")
-
     identity_id = uuid.UUID(str(payload["sub"]))
     tenant_id = uuid.UUID(str(payload["tid"]))
     token_av = int(payload["av"])
-    await auth_store.revoke_refresh_jti(old_jti)
+    if not await auth_store.is_refresh_jti_active(old_jti):
+        reused_identity = await auth_store.reused_refresh_identity(old_jti)
+        if reused_identity is not None:
+            await auth_store.revoke_all_refresh_jtis(reused_identity)
+            await activate_tenant_rls(session, tenant_id=tenant_id)
+            membership = (
+                await session.execute(
+                    select(TenantMembership).where(
+                        TenantMembership.identity_id == reused_identity,
+                        TenantMembership.tenant_id == tenant_id,
+                    )
+                )
+            ).scalar_one_or_none()
+            if membership is not None:
+                membership.auth_version += 1
+                await auth_store.set_auth_version(tenant_id, reused_identity, membership.auth_version)
+        raise UnauthorizedError("Refresh session expired or revoked.", code="REFRESH_REVOKED")
+
+    await auth_store.revoke_refresh_jti(old_jti, identity_id=identity_id)
 
     identity = (await session.execute(select(Identity).where(Identity.id == identity_id))).scalar_one()
     workspaces = await _load_workspaces_for_identity(session, identity_id)
@@ -1249,3 +1342,107 @@ async def write_audit_log(
             support_grant_id=support_grant_id,
         )
     )
+
+
+async def _accept_totp(
+    auth_store: AuthVersionStore,
+    identity_id: uuid.UUID,
+    secret: str,
+    code: str,
+) -> bool:
+    timestep = matching_totp_timestep(secret, code)
+    if timestep is None:
+        return False
+    return await auth_store.remember_totp_step(identity_id, timestep)
+
+
+async def _audit_auth_event(
+    session: AsyncSession,
+    *,
+    identity_id: uuid.UUID,
+    action: str,
+    client_ip: str,
+) -> None:
+    workspaces = await _load_workspaces_for_identity(session, identity_id)
+    for ws in workspaces:
+        await activate_tenant_rls(session, tenant_id=ws.tenant_id)
+        await write_audit_log(
+            session=session,
+            tenant_id=ws.tenant_id,
+            actor_identity_id=identity_id,
+            action=action,
+            entity_type="identity",
+            entity_id=identity_id,
+            ip_address=client_ip,
+        )
+
+
+async def revoke_session_on_logout(
+    *,
+    session: AsyncSession,
+    auth_store: AuthVersionStore,
+    refresh_token: str | None,
+    access_token: str | None,
+    client_ip: str,
+) -> None:
+    await activate_auth_bootstrap(session)
+    identity_id: uuid.UUID | None = None
+    tenant_id: uuid.UUID | None = None
+    if refresh_token:
+        payload: dict[str, object] | None = None
+        try:
+            payload = decode_token(refresh_token, expected_type="refresh")
+        except UnauthorizedError:
+            try:
+                payload = decode_token(refresh_token, expected_type="platform_refresh")
+            except UnauthorizedError:
+                payload = None
+        if payload is not None:
+            identity_id = uuid.UUID(str(payload["sub"]))
+            await auth_store.revoke_refresh_jti(str(payload["jti"]), identity_id=identity_id)
+            tid = payload.get("tid")
+            tenant_id = uuid.UUID(str(tid)) if tid else None
+    if access_token:
+        try:
+            access_payload = decode_token(access_token, expected_type="access")
+        except UnauthorizedError:
+            try:
+                access_payload = decode_token(access_token, expected_type="platform_access")
+            except UnauthorizedError:
+                access_payload = None
+        if access_payload is not None:
+            identity_id = uuid.UUID(str(access_payload["sub"]))
+            exp = int(access_payload.get("exp") or 0)
+            ttl = max(1, exp - int(datetime.now(UTC).timestamp()))
+            await auth_store.deny_access_jti(str(access_payload["jti"]), ttl_seconds=ttl)
+            tid = access_payload.get("tid")
+            if tid:
+                tenant_id = uuid.UUID(str(tid))
+    if identity_id is None:
+        return
+    await auth_store.revoke_all_refresh_jtis(identity_id)
+    if tenant_id is not None:
+        await activate_tenant_rls(session, tenant_id=tenant_id)
+        membership = (
+            await session.execute(
+                select(TenantMembership).where(
+                    TenantMembership.identity_id == identity_id,
+                    TenantMembership.tenant_id == tenant_id,
+                )
+            )
+        ).scalar_one_or_none()
+        if membership is not None:
+            membership.auth_version += 1
+            await auth_store.set_auth_version(tenant_id, identity_id, membership.auth_version)
+        await write_audit_log(
+            session=session,
+            tenant_id=tenant_id,
+            actor_identity_id=identity_id,
+            action="auth.logout",
+            entity_type="identity",
+            entity_id=identity_id,
+            ip_address=client_ip,
+        )
+    else:
+        current_av = await auth_store.get_platform_auth_version(identity_id) or 1
+        await auth_store.set_platform_auth_version(identity_id, current_av + 1)

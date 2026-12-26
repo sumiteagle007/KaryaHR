@@ -24,7 +24,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.attendance.models import AttendancePolicy, Shift
-from src.core.database import activate_tenant_rls, get_engine, get_session_factory
+from src.core.database import activate_auth_bootstrap, activate_tenant_rls, get_engine, get_session_factory
 from src.core.security import encrypt_secret, hash_password
 from src.employees.models import (
     DpdpConsent,
@@ -43,8 +43,19 @@ from src.payroll.models import SalaryStructure
 from src.platform.models import Subscription, SubscriptionPlan, Tenant
 
 
+def _require_env(name: str) -> str:
+    value = os.environ.get(name, "").strip()
+    if not value:
+        raise RuntimeError(f"{name} must be set in the environment.")
+    return value
+
+
 def _demo_credential() -> str:
-    return os.environ.get("UAT_DEMO_CREDENTIAL", "KaryaUAT#2026")
+    return _require_env("UAT_DEMO_CREDENTIAL")
+
+
+def _demo_mfa_secret() -> str:
+    return _require_env("UAT_DEMO_MFA_SECRET")
 
 
 async def _ensure_demo_consents(session: AsyncSession, tenant_id: uuid.UUID) -> None:
@@ -121,17 +132,35 @@ async def _ensure_named_shifts(session: AsyncSession, tenant_id: uuid.UUID) -> d
     return created
 
 
+async def _ensure_demo_mfa(session: AsyncSession) -> None:
+    secret = _demo_mfa_secret()
+    privileged = {
+        "owner@acmeindia.in",
+        "admin@acmeindia.in",
+        "hr@acmeindia.in",
+        "payroll@acmeindia.in",
+    }
+    identities = (
+        await session.execute(select(Identity).where(Identity.email.in_(privileged)))
+    ).scalars().all()
+    for identity in identities:
+        identity.mfa_enabled = True
+        identity.mfa_secret_enc = encrypt_secret(secret)
+
+
 async def seed_uat_workspace() -> None:
     factory = get_session_factory()
     async with factory() as session:
+        await activate_auth_bootstrap(session)
         existing = (
             await session.execute(select(Tenant).where(Tenant.slug == "acme-india"))
         ).scalar_one_or_none()
         if existing is not None:
             await _ensure_demo_consents(session, existing.id)
             await _ensure_named_shifts(session, existing.id)
+            await _ensure_demo_mfa(session)
             await session.commit()
-            print("UAT workspace 'acme-india' already exists — consents and named shifts ensured.")
+            print("UAT workspace 'acme-india' already exists — consents, shifts, and MFA ensured.")
             return
 
         plan = (
@@ -429,11 +458,18 @@ async def seed_uat_workspace() -> None:
             annual_ctc,
             pan_val,
         ) in enumerate(personas, start=1):
+            privileged = primary_role in {
+                "company_owner",
+                "company_admin",
+                "hr_head",
+                "payroll_admin",
+            }
             ident = Identity(
                 email=email,
                 full_name=f"{fname} {lname}",
                 password_hash=pw_hash,
-                mfa_enabled=False,
+                mfa_enabled=privileged,
+                mfa_secret_enc=encrypt_secret(_demo_mfa_secret()) if privileged else None,
             )
             session.add(ident)
             await session.flush()
