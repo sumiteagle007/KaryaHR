@@ -32,6 +32,24 @@ from src.recruitment.router import router as recruitment_router
 from src.reports.router import router as reports_router
 from src.workflows.router import router as workflows_router
 
+_LOOPBACK_HOSTS: frozenset[str] = frozenset({"localhost", "127.0.0.1", "::1"})
+
+
+def _request_host(request: Request) -> str:
+    return (request.headers.get("host") or "").split(":")[0].strip().lower()
+
+
+def _is_loopback_health_check(request: Request, host: str) -> bool:
+    """Allow the image HEALTHCHECK, which calls /health on loopback.
+
+    Public Host pinning stays in force for every other path and for /health
+    requests that did not originate on the container loopback interface.
+    """
+    if request.url.path != "/health" or host not in _LOOPBACK_HOSTS:
+        return False
+    client_host = (request.client.host if request.client else "").strip().lower()
+    return client_host in _LOOPBACK_HOSTS
+
 
 def create_app() -> FastAPI:
     """Construct and configure the KaryaHR FastAPI modular monolith."""
@@ -58,13 +76,18 @@ def create_app() -> FastAPI:
     async def attach_request_id(
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
-        host = (request.headers.get("host") or "").split(":")[0].strip().lower()
+        host = _request_host(request)
         allowed_hosts = {h.strip().lower() for h in settings.allowed_hosts if h.strip()}
         if settings.public_app_host:
             allowed_hosts.add(settings.public_app_host)
         if settings.is_dev_env:
             allowed_hosts.update({"localhost", "127.0.0.1", "testserver"})
-        if allowed_hosts and host and host not in allowed_hosts:
+        if (
+            allowed_hosts
+            and host
+            and host not in allowed_hosts
+            and not _is_loopback_health_check(request, host)
+        ):
             return Response(status_code=400, content="Invalid Host header.")
         content_length = request.headers.get("content-length")
         if content_length and content_length.isdigit() and int(content_length) > 3_000_000:

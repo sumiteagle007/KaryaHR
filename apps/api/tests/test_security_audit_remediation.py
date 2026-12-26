@@ -54,6 +54,37 @@ def test_security_headers_and_generic_errors() -> None:
     assert "default-src" in health.headers["Content-Security-Policy"]
 
 
+def _pin_staging_public_host(monkeypatch: pytest.MonkeyPatch) -> None:
+    from src.core.config import settings
+
+    monkeypatch.setattr(settings, "app_env", "staging")
+    monkeypatch.setattr(settings, "public_app_url", "https://uat.spekkatech.com")
+    monkeypatch.setattr(settings, "allowed_hosts", [])
+
+
+def test_staging_keeps_public_host_pinning(monkeypatch: pytest.MonkeyPatch) -> None:
+    _pin_staging_public_host(monkeypatch)
+    client = TestClient(app)
+    allowed = client.get("/health", headers={"Host": "uat.spekkatech.com"})
+    rejected = client.get("/health", headers={"Host": "evil.example"})
+    loopback_from_public_client = client.get("/health", headers={"Host": "127.0.0.1"})
+    assert allowed.status_code == 200
+    assert rejected.status_code == 400
+    assert loopback_from_public_client.status_code == 400
+
+
+def test_staging_allows_loopback_container_healthcheck(monkeypatch: pytest.MonkeyPatch) -> None:
+    _pin_staging_public_host(monkeypatch)
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    health = client.get("/health", headers={"Host": "127.0.0.1"})
+    other = client.get("/api/v1/auth/me", headers={"Host": "127.0.0.1"})
+    public_health = client.get("/health", headers={"Host": "uat.spekkatech.com"})
+    assert health.status_code == 200
+    assert health.json()["status"] == "ok"
+    assert other.status_code == 400
+    assert public_health.status_code == 200
+
+
 def test_staging_rejects_weak_jwt_secret(monkeypatch: pytest.MonkeyPatch) -> None:
     from src.core.config import Settings
 
