@@ -3,12 +3,13 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { ShieldAlert } from "lucide-react";
 import { apiFetch, ApiError } from "@/lib/api-client";
-import { useAuth } from "@/lib/auth-context";
+import { readAccessTokenType, useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -30,11 +31,42 @@ const signupSchema = z.object({
 
 type SignupForm = z.infer<typeof signupSchema>;
 
+interface PlatformSession {
+  identity_id: string;
+  email: string;
+  full_name: string;
+  mfa_enabled: boolean;
+}
+
 export default function SignupPage() {
   const router = useRouter();
-  const { setToken } = useAuth();
+  const { token, isLoading } = useAuth();
   const { pushToast } = useToast();
   const [serverError, setServerError] = React.useState<string | null>(null);
+  const isPlatformSession = readAccessTokenType(token) === "platform_access";
+
+  React.useEffect(() => {
+    if (isLoading) return;
+    if (!token) {
+      router.replace("/");
+      return;
+    }
+    if (!isPlatformSession) {
+      router.replace("/dashboard");
+    }
+  }, [isLoading, token, isPlatformSession, router]);
+
+  const sessionQ = useQuery({
+    queryKey: ["platform", "session", token],
+    enabled: Boolean(token) && isPlatformSession,
+    queryFn: () => apiFetch<PlatformSession>("/platform/console/session", { token }),
+    retry: false,
+  });
+
+  React.useEffect(() => {
+    if (!sessionQ.isError) return;
+    router.replace("/login/platform?error=console");
+  }, [sessionQ.isError, router]);
 
   const {
     register,
@@ -52,19 +84,19 @@ export default function SignupPage() {
         "/platform/signup",
         {
           method: "POST",
+          token,
           body: JSON.stringify({
             ...values,
             gstin: values.gstin?.trim() || undefined,
           }),
         }
       );
-      setToken(res.access_token);
       pushToast({
         tone: "success",
         title: "Workspace created",
         description: `Provisioned ${res.tenant_slug} with 10 default RBAC templates.`,
       });
-      router.replace("/dashboard");
+      router.replace("/platform/workspaces");
     } catch (err) {
       setServerError(
         err instanceof ApiError ? err.message : "Could not complete workspace signup."
@@ -72,18 +104,26 @@ export default function SignupPage() {
     }
   };
 
+  if (isLoading || !token || !isPlatformSession || sessionQ.isLoading || !sessionQ.data) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-[var(--karya-bg-canvas)] px-4 py-12 text-[var(--karya-text-secondary)]">
+        Checking Platform owner access…
+      </main>
+    );
+  }
+
   return (
     <main className="flex min-h-screen items-center justify-center bg-[var(--karya-bg-canvas)] px-4 py-12">
       <div className="w-full max-w-lg space-y-6">
         <div className="text-center">
           <div className="mb-4 flex justify-center">
-            <KaryaLogo href="/" priority className="h-12" />
+            <KaryaLogo href="/platform" priority className="h-12" />
           </div>
           <h1 className="text-[24px] font-semibold tracking-tight text-[var(--karya-text-primary)]">
-            Create your KaryaHR workspace
+            Create a KaryaHR workspace
           </h1>
           <p className="mt-1 text-[14px] text-[var(--karya-text-secondary)]">
-            14-day trial • Multi-tenant PostgreSQL RLS isolation • India-hosted (Mumbai ap-south-1)
+            Platform owners provision a new company workspace, owner login, and 14-day trial.
           </p>
         </div>
 
@@ -171,9 +211,8 @@ export default function SignupPage() {
         </Card>
 
         <p className="text-center text-[13px] text-[var(--karya-text-secondary)]">
-          Already have a workspace?{" "}
-          <Link href="/login/employee" className="font-medium text-[var(--karya-brand)] hover:underline">
-            Employee login
+          <Link href="/platform/workspaces" className="font-medium text-[var(--karya-brand)] hover:underline">
+            Back to workspaces
           </Link>
         </p>
       </div>

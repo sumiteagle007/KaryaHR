@@ -6,7 +6,7 @@ A workspace is ready for day-to-day HR when people can be added, they can punch 
 
 ## What signup already creates
 
-Creating a workspace at `/signup` provisions the isolated company. These items are created automatically and do not need to be entered again.
+A Platform owner creates a workspace at `/signup` after signing in to the Platform Console. Public visitors cannot open that form. These items are created automatically and do not need to be entered again.
 
 | Item | What you enter | Why it exists | Significance |
 | :--- | :--- | :--- | :--- |

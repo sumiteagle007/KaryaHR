@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api-client";
 import { useAuth } from "@/lib/auth-context";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PageHeader, PageShell } from "@/components/ui/page-header";
 import { StatusBadge } from "@/components/ui/badge";
@@ -36,6 +37,11 @@ export default function PlatformWorkspacesPage() {
       <PageHeader
         title="Workspaces"
         description="Owners, employee counts, status, plan, and subscription amount for every KaryaHR workspace."
+        actions={
+          <Link href="/signup">
+            <Button>Create workspace</Button>
+          </Link>
+        }
       />
       <Card>
         <div className="overflow-x-auto">

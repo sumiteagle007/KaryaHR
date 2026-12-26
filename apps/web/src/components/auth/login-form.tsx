@@ -638,15 +638,6 @@ export function LoginForm({
           <Link href="/login" className="font-medium text-[var(--karya-brand)] hover:underline">
             Choose a different sign-in
           </Link>
-          {mode === "employee" && (
-            <>
-              {" · "}
-              New company?{" "}
-              <Link href="/signup" className="font-medium text-[var(--karya-brand)] hover:underline">
-                Create your SME workspace
-              </Link>
-            </>
-          )}
         </p>
       </div>
     </main>
