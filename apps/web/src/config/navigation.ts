@@ -327,5 +327,6 @@ export function navLabelForPath(pathname: string): string {
   const match = NAV_ITEMS.find((item) => item.href === pathname);
   if (match) return match.label;
   if (pathname.startsWith("/employees/")) return "Employee Profile";
+  if (pathname === "/change-password") return "Change password";
   return "Workspace";
 }

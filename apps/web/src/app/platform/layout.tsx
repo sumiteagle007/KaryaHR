@@ -20,6 +20,7 @@ const NAV = [
   { href: "/platform", label: "Overview" },
   { href: "/platform/workspaces", label: "Workspaces" },
   { href: "/platform/activity", label: "Activity" },
+  { href: "/platform/change-password", label: "Change password" },
 ];
 
 export default function PlatformLayout({ children }: { children: React.ReactNode }) {

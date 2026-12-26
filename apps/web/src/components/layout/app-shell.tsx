@@ -382,6 +382,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                           {account.label}
                         </button>
                       ))}
+                    <Link
+                      href="/change-password"
+                      onClick={() => setProfileOpen(false)}
+                      className="flex min-h-11 w-full items-center gap-2 rounded-lg px-2 text-[13px] hover:bg-[var(--karya-bg-subtle)]"
+                    >
+                      Change password
+                    </Link>
                     <button
                       type="button"
                       onClick={toggleTheme}

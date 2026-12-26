@@ -77,10 +77,17 @@ export function MobileMenu({
             );
           })}
         </nav>
+        <Link
+          href="/change-password"
+          onClick={onClose}
+          className="flex min-h-[52px] items-center gap-3 border-t border-[var(--karya-border-default)] px-4 text-[15px] font-medium text-[var(--karya-text-primary)]"
+        >
+          Change password
+        </Link>
         <button
           type="button"
           onClick={onLogout}
-          className="flex min-h-[52px] items-center gap-3 border-t border-[var(--karya-border-default)] px-4 text-[15px] font-medium text-[var(--karya-danger-fg)]"
+          className="flex min-h-[52px] items-center gap-3 px-4 text-[15px] font-medium text-[var(--karya-danger-fg)]"
         >
           <SignOut size={18} aria-hidden="true" />
           Sign out
