@@ -29,6 +29,19 @@ export const TOKEN_STORAGE_KEY = "karyahr_access_token";
 const REFRESH_LOCK = "karyahr-refresh";
 export const AUTH_CHANNEL = "karyahr-auth";
 
+let memoryAccessToken: string | null = null;
+
+export function readMemoryAccessToken(): string | null {
+  return memoryAccessToken;
+}
+
+export function writeMemoryAccessToken(token: string | null): void {
+  memoryAccessToken = token;
+  if (typeof window !== "undefined") {
+    window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+  }
+}
+
 export type RefreshOutcome =
   | { status: "refreshed"; token: string }
   | { status: "unauthorized" }
@@ -87,9 +100,7 @@ async function performRefresh(): Promise<RefreshOutcome> {
       credentials: "include",
     });
     if (res.status === 401 || res.status === 403) {
-      if (typeof window !== "undefined") {
-        window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
-      }
+      writeMemoryAccessToken(null);
       refreshListener?.(null);
       return { status: "unauthorized" };
     }
@@ -101,9 +112,7 @@ async function performRefresh(): Promise<RefreshOutcome> {
     if (!next) {
       return { status: "unavailable" };
     }
-    if (typeof window !== "undefined") {
-      window.sessionStorage.setItem(TOKEN_STORAGE_KEY, next);
-    }
+    writeMemoryAccessToken(next);
     refreshListener?.(next);
     broadcastAuth(next);
     return { status: "refreshed", token: next };

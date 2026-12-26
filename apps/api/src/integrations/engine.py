@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import csv
 import hashlib
 import hmac
@@ -16,6 +17,7 @@ from typing import Any
 from urllib.parse import urlencode, urlparse
 from xml.sax.saxutils import escape as xml_escape
 
+from src.core.csv_safe import sanitize_csv_cell
 from src.core.exceptions import ConflictError, ForbiddenError, ValidationError
 from src.integrations.schemas import JournalVoucherLine
 
@@ -273,8 +275,8 @@ def render_zoho_books_jv_csv(
             [
                 dt_iso,
                 voucher_number,
-                narration,
-                ln.ledger_name,
+                sanitize_csv_cell(narration),
+                sanitize_csv_cell(ln.ledger_name),
                 ln.account_code or "",
                 debit_str,
                 credit_str,
@@ -559,8 +561,8 @@ def build_sso_authorization_url(
     redirect_uri: str,
     email: str,
     allowed_domains: list[str],
-) -> tuple[str, str]:
-    """Validate user email domain against IdP allowlist and construct state-bound OIDC redirect URL."""
+) -> tuple[str, str, str, str]:
+    """Validate user email domain against IdP allowlist and construct a PKCE-bound OIDC redirect URL."""
     validate_webhook_target_url(authorization_endpoint)
     domain = email.strip().lower().split("@")[-1]
     norm_domains = {d.strip().lower().lstrip("@") for d in allowed_domains if d.strip()}
@@ -572,6 +574,9 @@ def build_sso_authorization_url(
 
     state = secrets.token_urlsafe(24)
     nonce = secrets.token_urlsafe(16)
+    verifier = secrets.token_urlsafe(64)
+    challenge = hashlib.sha256(verifier.encode("ascii")).digest()
+    code_challenge = base64.urlsafe_b64encode(challenge).decode("ascii").rstrip("=")
     params = urlencode(
         {
             "response_type": "code",
@@ -581,7 +586,9 @@ def build_sso_authorization_url(
             "login_hint": email.strip().lower(),
             "state": state,
             "nonce": nonce,
+            "code_challenge": code_challenge,
+            "code_challenge_method": "S256",
         }
     )
     sep = "&" if "?" in authorization_endpoint else "?"
-    return f"{authorization_endpoint}{sep}{params}", state
+    return f"{authorization_endpoint}{sep}{params}", state, nonce, verifier

@@ -15,7 +15,7 @@ class TenantSignupRequest(BaseModel):
     company_slug: str = Field(min_length=2, max_length=80, pattern=r"^[a-z0-9-]+$")
     owner_name: str = Field(min_length=2, max_length=200)
     owner_email: EmailStr
-    password: str = Field(min_length=10, max_length=128)
+    password: str = Field(min_length=12, max_length=128)
     plan_code: Literal["starter", "growth", "scale"] = "growth"
     gstin: str | None = Field(default=None, max_length=32)
 
@@ -42,6 +42,7 @@ class SupportAccessGrantCreateRequest(BaseModel):
     access_level: Literal["read_only", "edit"] = "read_only"
     duration_hours: Literal[4, 24] = 4
     reason: str = Field(min_length=5, max_length=500)
+    mfa_code: str | None = Field(default=None, min_length=6, max_length=8)
 
 
 class SupportAccessGrantResponse(BaseModel):

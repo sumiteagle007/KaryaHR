@@ -15,7 +15,7 @@ from decimal import Decimal
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.core.database import TenantContext, activate_tenant_rls
+from src.core.database import TenantContext, activate_auth_bootstrap, activate_tenant_rls
 from src.core.exceptions import ConflictError, ForbiddenError, NotFoundError
 from src.employees.models import Employee
 from src.identity.dependencies import load_actor_grants
@@ -531,6 +531,7 @@ async def list_public_careers_jobs(
     tenant_slug: str,
 ) -> list[PublicCareerJobItem]:
     """Public hosted company Careers Page feed (strictly tenant-isolated via FORCE RLS)."""
+    await activate_auth_bootstrap(session)
     tenant = (
         await session.execute(
             select(Tenant).where(
@@ -591,6 +592,7 @@ async def apply_public_career_job(
     job_id: uuid.UUID,
     payload: PublicCareerApplyRequest,
 ) -> CandidateResponse:
+    await activate_auth_bootstrap(session)
     tenant = (
         await session.execute(
             select(Tenant).where(

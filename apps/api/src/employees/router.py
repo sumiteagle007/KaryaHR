@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, File, Query, Response, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.database import TenantContext
+from src.core.exceptions import ValidationError
 from src.core.redis import AuthVersionStore, get_auth_store
 from src.employees.bulk_import import generate_employee_import_template
 from src.employees.hierarchy import build_org_chart, list_employee_picker
@@ -99,6 +100,8 @@ async def post_import_preview(
     session: AsyncSession = Depends(get_tenant_db, scope="function"),
 ) -> BulkImportPreviewResponse:
     file_bytes = await file.read()
+    if len(file_bytes) > 2_000_000:
+        raise ValidationError("Employee import files must be 2 MB or smaller.", code="IMPORT_TOO_LARGE")
     return await preview_bulk_import(session=session, ctx=ctx, file_bytes=file_bytes)
 
 

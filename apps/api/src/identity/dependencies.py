@@ -11,7 +11,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.core.database import TenantContext, activate_tenant_rls, get_session_factory
+from src.core.database import TenantContext, activate_identity_rls, activate_tenant_rls, get_session_factory
 from src.core.exceptions import ForbiddenError, UnauthorizedError
 from src.core.redis import AuthVersionStore, get_auth_store
 from src.core.security import decode_token
@@ -46,12 +46,21 @@ async def get_current_context(
     role_raw = payload.get("role")
     active_role = str(role_raw).strip().lower() if role_raw else None
 
-    # Sub-second revocation check against Redis auth_version
+    # Sub-second revocation check against Redis auth_version. Fail closed if Redis is down.
     try:
         current_av = await auth_store.get_auth_version(tenant_id, identity_id)
-    except Exception:
-        current_av = None
+        denied = await auth_store.is_access_jti_denied(str(payload.get("jti") or ""))
+    except Exception as exc:
+        raise UnauthorizedError(
+            "Session store unavailable. Please sign in again.",
+            code="SESSION_STORE_UNAVAILABLE",
+        ) from exc
 
+    if denied:
+        raise UnauthorizedError(
+            "Your session permissions were updated or revoked. Please sign in again.",
+            code="SESSION_REVOKED",
+        )
     if current_av is not None and current_av != token_av:
         raise UnauthorizedError(
             "Your session permissions were updated or revoked. Please sign in again.",
@@ -89,6 +98,7 @@ async def get_tenant_db(
     factory = get_session_factory()
     async with factory() as session:
         async with session.begin():
+            await activate_identity_rls(session, identity_id=ctx.identity_id)
             await activate_tenant_rls(
                 session,
                 tenant_id=ctx.tenant_id,
@@ -174,6 +184,13 @@ async def load_actor_grants(
         if grant is None:
             return []
         admin_tpl = next(t for t in DEFAULT_ROLE_TEMPLATES if t.code == "company_admin")
+        denied_write = {
+            "payroll.run.approve",
+            "payroll.run.edit",
+            "payroll.pre_disburse_unlock",
+            "emp.compensation.approve",
+            "statutory.approve",
+        }
         if grant.access_level == "read_only":
             ro_perms = frozenset(p for p in admin_tpl.permissions if p.endswith(".view"))
             return [
@@ -184,10 +201,11 @@ async def load_actor_grants(
                     data_scope=DataScope.TENANT_ALL,
                 )
             ]
+        write_perms = frozenset(p for p in admin_tpl.permissions if p not in denied_write)
         return [
             RoleGrantTuple(
                 role_code="support_edit",
-                permissions=frozenset(admin_tpl.permissions),
+                permissions=write_perms,
                 sensitive_flags=frozenset(),
                 data_scope=DataScope.TENANT_ALL,
             )

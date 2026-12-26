@@ -14,10 +14,10 @@ from src.platform.console_service import WORKSPACE_DELETION_RETENTION_DAYS
 from src.platform.locks import ACCESS_TEMPORARILY_DISABLED
 
 API_BASE = os.environ.get("KARYAHR_API_BASE", "http://127.0.0.1:8000")
-DEMO_PASSWORD = os.environ.get("UAT_DEMO_CREDENTIAL", "KaryaUAT#2026")
-PLATFORM_EMAIL = os.environ.get("KARYAHR_PLATFORM_ADMIN_EMAIL", "platform@karyahr.in")
-PLATFORM_PASSWORD = os.environ.get("KARYAHR_PLATFORM_ADMIN_PASSWORD", DEMO_PASSWORD)
-PLATFORM_MFA_SECRET = os.environ.get("KARYAHR_PLATFORM_ADMIN_MFA_SECRET", "KARYAHRPLATFORMADMINMFASECRET")
+DEMO_PASSWORD = os.environ.get("UAT_DEMO_CREDENTIAL", "")
+PLATFORM_EMAIL = os.environ.get("KARYAHR_PLATFORM_ADMIN_EMAIL", "")
+PLATFORM_PASSWORD = os.environ.get("KARYAHR_PLATFORM_ADMIN_PASSWORD", "")
+PLATFORM_MFA_SECRET = os.environ.get("KARYAHR_PLATFORM_ADMIN_MFA_SECRET", "")
 TENANT_SLUG = "acme-india"
 
 
@@ -68,15 +68,9 @@ def _live_client() -> httpx.Client | None:
 
 
 def _workspace_login(client: httpx.Client, email: str) -> str:
-    response = client.post(
-        "/api/v1/auth/login",
-        json={"email": email, "password": DEMO_PASSWORD, "tenant_slug": TENANT_SLUG},
-    )
-    assert response.status_code == 200, response.text
-    body = response.json()
-    if body["status"] != "authenticated":
-        pytest.skip(f"{email} requires MFA in this environment")
-    return str(body["access_token"])
+    from tests.live_login import login_access_token
+
+    return login_access_token(client, email)
 
 
 def _platform_login(client: httpx.Client) -> str:

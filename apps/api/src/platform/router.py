@@ -7,7 +7,9 @@ import uuid
 from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.core.client_ip import extract_client_ip
 from src.core.database import TenantContext, get_platform_db
+from src.core.rate_limit import enforce_rate_limit
 from src.core.redis import AuthVersionStore, get_auth_store
 from src.identity.dependencies import get_current_context, get_tenant_db, require_permission
 from src.platform.schemas import (
@@ -43,7 +45,15 @@ async def tenant_signup(
     session: AsyncSession = Depends(get_platform_db, scope="function"),
     auth_store: AuthVersionStore = Depends(get_auth_store),
 ) -> TenantSignupResponse:
-    client_ip = request.client.host if request.client else None
+    client_ip = extract_client_ip(request)
+    await enforce_rate_limit(
+        auth_store,
+        scope="signup",
+        identifier=client_ip,
+        limit=5,
+        ttl_seconds=3600,
+        message="Too many signup attempts. Please wait before trying again.",
+    )
     return await signup_tenant(
         session=session,
         auth_store=auth_store,

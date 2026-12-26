@@ -557,11 +557,11 @@ export default function Employee360Page() {
             label={emp.membership_id ? "Reset Password (Optional)" : "Initial Login Password"}
             type="password"
             required={!emp.membership_id}
-            minLength={8}
+            minLength={12}
             placeholder={
               emp.membership_id
                 ? "Leave blank to keep existing password"
-                : "Minimum 8 characters"
+                : "Minimum 12 characters"
             }
             value={accessPassword}
             onChange={(e) => setAccessPassword(e.target.value)}

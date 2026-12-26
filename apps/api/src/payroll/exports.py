@@ -22,6 +22,7 @@ from typing import Any
 
 from cryptography.fernet import Fernet
 
+from src.core.csv_safe import sanitize_csv_cell
 from src.core.exceptions import ForbiddenError, ValidationError
 from src.core.security import decrypt_secret, encrypt_secret
 
@@ -112,7 +113,7 @@ def generate_esi_return_csv(rows: list[EsiMemberRow]) -> str:
         writer.writerow(
             [
                 r.esic_no.strip(),
-                r.member_name.strip(),
+                sanitize_csv_cell(r.member_name.strip()),
                 _rupee_int_str(r.paid_days),
                 _rupee_int_str(r.esi_wages),
                 "0" if r.paid_days > ZERO else (r.reason_code or "1"),
@@ -237,7 +238,7 @@ def generate_bank_neft_csv(
                     row.emp_code,
                     row.bank_account_no.strip(),
                     amt_str,
-                    row.beneficiary_name.strip(),
+                    sanitize_csv_cell(row.beneficiary_name.strip()),
                     row.bank_ifsc.strip().upper(),
                     row.bank_name.strip(),
                     row.narration.strip(),
@@ -250,7 +251,7 @@ def generate_bank_neft_csv(
                     row.emp_code,
                     row.bank_account_no.strip(),
                     amt_str,
-                    row.beneficiary_name.strip(),
+                    sanitize_csv_cell(row.beneficiary_name.strip()),
                     row.bank_ifsc.strip().upper(),
                     row.narration.strip(),
                 ]

@@ -116,3 +116,16 @@ def register_exception_handlers(app: FastAPI) -> None:
                 "request_id": _request_id(request),
             },
         )
+
+    @app.exception_handler(Exception)
+    async def handle_unexpected_error(request: Request, exc: Exception) -> JSONResponse:
+        _ = exc
+        return JSONResponse(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            content={
+                "code": "INTERNAL_ERROR",
+                "message": "Something went wrong. Please try again.",
+                "field_errors": [],
+                "request_id": _request_id(request),
+            },
+        )

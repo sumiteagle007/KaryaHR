@@ -500,8 +500,8 @@ export default function EmployeesPage() {
                   label="Initial Password"
                   type="password"
                   required
-                  minLength={8}
-                  placeholder="Min 8 characters"
+                  minLength={12}
+                  placeholder="Min 12 characters"
                   value={initialPassword}
                   onChange={(e) => setInitialPassword(e.target.value)}
                 />

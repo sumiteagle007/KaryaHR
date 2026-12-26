@@ -58,10 +58,30 @@ def create_app() -> FastAPI:
     async def attach_request_id(
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
+        host = (request.headers.get("host") or "").split(":")[0].strip().lower()
+        allowed_hosts = {h.strip().lower() for h in settings.allowed_hosts if h.strip()}
+        if settings.public_app_host:
+            allowed_hosts.add(settings.public_app_host)
+        if settings.is_dev_env:
+            allowed_hosts.update({"localhost", "127.0.0.1", "testserver"})
+        if allowed_hosts and host and host not in allowed_hosts:
+            return Response(status_code=400, content="Invalid Host header.")
+        content_length = request.headers.get("content-length")
+        if content_length and content_length.isdigit() and int(content_length) > 3_000_000:
+            return Response(status_code=413, content="Request body is too large.")
         req_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
         request.state.request_id = req_id
         response = await call_next(request)
         response.headers["X-Request-ID"] = req_id
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        response.headers["X-Robots-Tag"] = "noindex, nofollow"
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        )
+        if not settings.is_dev_env:
+            response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
         return response
 
     register_exception_handlers(app)

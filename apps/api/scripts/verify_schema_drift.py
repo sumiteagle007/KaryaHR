@@ -37,20 +37,7 @@ import src.workflows.models  # noqa: F401
 from src.core.config import settings
 from src.core.models import Base
 
-GLOBAL_NON_RLS_TABLES: frozenset[str] = frozenset(
-    {
-        "identities",
-        "tenants",
-        "subscription_plans",
-        "subscriptions",
-        "support_access_grants",
-        "platform_access_locks",
-        "platform_workspace_deletions",
-        "platform_audit_logs",
-        "statutory_rule_packs",
-        "statutory_rule_versions",
-    }
-)
+GLOBAL_NON_RLS_TABLES: frozenset[str] = frozenset()
 
 
 async def verify_database_contract() -> int:

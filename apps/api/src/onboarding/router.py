@@ -5,10 +5,13 @@ from __future__ import annotations
 import uuid
 from datetime import date
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.core.client_ip import extract_client_ip
 from src.core.database import TenantContext, get_platform_db
+from src.core.rate_limit import enforce_rate_limit
+from src.core.redis import AuthVersionStore, get_auth_store
 from src.identity.dependencies import get_tenant_db, require_permission
 from src.onboarding import service
 from src.onboarding.schemas import (
@@ -29,6 +32,7 @@ from src.onboarding.schemas import (
     PreJoinerResponse,
     PublicPreJoinerKycResponse,
     PublicPreJoinerKycSubmitRequest,
+    PublicPreJoinerPortalRequest,
     PublicPreJoinerPortalResponse,
     ShiftRosterBulkRequest,
     ShiftRosterResponse,
@@ -73,18 +77,27 @@ async def submit_kyc(
     return await service.submit_pre_joiner_kyc(session, ctx, pre_joiner_id, payload)
 
 
-@router.get("/public/pre-joiners/{pre_joiner_id}", response_model=PublicPreJoinerPortalResponse)
-async def get_public_pre_joiner(
+@router.post("/public/pre-joiners/{pre_joiner_id}/portal", response_model=PublicPreJoinerPortalResponse)
+async def post_public_pre_joiner(
     pre_joiner_id: uuid.UUID,
-    tenant_id: uuid.UUID = Query(...),
-    token: str = Query(..., min_length=16, max_length=256),
+    payload: PublicPreJoinerPortalRequest,
+    request: Request,
     session: AsyncSession = Depends(get_platform_db, scope="function"),
+    auth_store: AuthVersionStore = Depends(get_auth_store),
 ) -> PublicPreJoinerPortalResponse:
+    await enforce_rate_limit(
+        auth_store,
+        scope="kyc_portal",
+        identifier=f"{extract_client_ip(request)}:{payload.invite_token[:12]}",
+        limit=10,
+        ttl_seconds=900,
+        message="Too many KYC portal attempts. Please wait before trying again.",
+    )
     return await service.get_public_pre_joiner_portal(
         session,
         pre_joiner_id,
-        tenant_id=tenant_id,
-        invite_token=token,
+        tenant_id=payload.tenant_id,
+        invite_token=payload.invite_token,
     )
 
 
@@ -92,8 +105,18 @@ async def get_public_pre_joiner(
 async def submit_public_kyc(
     pre_joiner_id: uuid.UUID,
     payload: PublicPreJoinerKycSubmitRequest,
+    request: Request,
     session: AsyncSession = Depends(get_platform_db, scope="function"),
+    auth_store: AuthVersionStore = Depends(get_auth_store),
 ) -> PublicPreJoinerKycResponse:
+    await enforce_rate_limit(
+        auth_store,
+        scope="kyc_submit",
+        identifier=f"{extract_client_ip(request)}:{payload.invite_token[:12]}",
+        limit=10,
+        ttl_seconds=900,
+        message="Too many KYC submissions. Please wait before trying again.",
+    )
     return await service.submit_public_pre_joiner_kyc(session, pre_joiner_id, payload)
 
 

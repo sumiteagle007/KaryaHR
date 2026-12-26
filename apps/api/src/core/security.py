@@ -34,7 +34,15 @@ def verify_password(password: str, password_hash: str) -> bool:
 
 
 def _get_fernet() -> Fernet:
-    digest = hashlib.sha256(settings.envelope_encryption_key.encode("utf-8")).digest()
+    raw = settings.envelope_encryption_key.strip()
+    try:
+        decoded = base64.urlsafe_b64decode(raw.encode("utf-8"))
+        if len(decoded) == 32:
+            key = raw.encode("utf-8") if raw.endswith("=") or len(raw) == 44 else base64.urlsafe_b64encode(decoded)
+            return Fernet(key)
+    except (ValueError, TypeError):
+        pass
+    digest = hashlib.sha256(raw.encode("utf-8")).digest()
     return Fernet(base64.urlsafe_b64encode(digest))
 
 
@@ -60,10 +68,21 @@ def get_totp_uri(secret: str, email: str) -> str:
 
 def verify_totp(secret: str, code: str) -> bool:
     """Verify a 6-digit TOTP code allowing 1 time-step clock skew."""
+    return matching_totp_timestep(secret, code) is not None
+
+
+def matching_totp_timestep(secret: str, code: str) -> int | None:
+    """Return the matching TOTP timestep, or None when the code is invalid."""
     cleaned = code.strip().replace(" ", "")
     if not cleaned.isdigit():
-        return False
-    return pyotp.TOTP(secret).verify(cleaned, valid_window=1)
+        return None
+    totp = pyotp.TOTP(secret)
+    now = int(datetime.now(UTC).timestamp())
+    for offset in (-1, 0, 1):
+        timestep = (now // 30) + offset
+        if totp.at(timestep * 30) == cleaned:
+            return timestep
+    return None
 
 
 def create_access_token(

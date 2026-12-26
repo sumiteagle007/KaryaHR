@@ -557,17 +557,16 @@ def _to_run_response(run: PayrollRun) -> PayrollRunResponse:
 
 
 async def _get_run_or_404(
-    session: AsyncSession, tenant_id: uuid.UUID, run_id: uuid.UUID
+    session: AsyncSession, tenant_id: uuid.UUID, run_id: uuid.UUID, *, for_update: bool = False
 ) -> PayrollRun:
-    run = (
-        await session.execute(
-            select(PayrollRun).where(
-                PayrollRun.tenant_id == tenant_id,
-                PayrollRun.id == run_id,
-                PayrollRun.deleted_at.is_(None),
-            )
-        )
-    ).scalar_one_or_none()
+    stmt = select(PayrollRun).where(
+        PayrollRun.tenant_id == tenant_id,
+        PayrollRun.id == run_id,
+        PayrollRun.deleted_at.is_(None),
+    )
+    if for_update:
+        stmt = stmt.with_for_update()
+    run = (await session.execute(stmt)).scalar_one_or_none()
     if run is None:
         raise NotFoundError("Payroll run not found.")
     return run
@@ -1458,7 +1457,9 @@ async def submit_payroll_run_for_approval(
 async def approve_payroll_stage1(
     session: AsyncSession, ctx: TenantContext, run_id: uuid.UUID
 ) -> PayrollRunResponse:
-    run = await _get_run_or_404(session, ctx.tenant_id, run_id)
+    if ctx.support_grant_id is not None:
+        raise ForbiddenError("Support sessions cannot approve payroll.", code="SUPPORT_PAYROLL_DENIED")
+    run = await _get_run_or_404(session, ctx.tenant_id, run_id, for_update=True)
     grants = await load_actor_grants(session, ctx)
     is_owner = any(g.role_code == "company_owner" for g in grants)
     blockers = list(run.validation_summary_jsonb.get("blockers", []))
@@ -1541,7 +1542,9 @@ async def finalize_payroll_stage2(
     run_id: uuid.UUID,
     payload: FinalizeStage2Request,
 ) -> PayrollRunResponse:
-    run = await _get_run_or_404(session, ctx.tenant_id, run_id)
+    if ctx.support_grant_id is not None:
+        raise ForbiddenError("Support sessions cannot finalize payroll.", code="SUPPORT_PAYROLL_DENIED")
+    run = await _get_run_or_404(session, ctx.tenant_id, run_id, for_update=True)
     grants = await load_actor_grants(session, ctx)
     is_owner = any(g.role_code == "company_owner" for g in grants)
 

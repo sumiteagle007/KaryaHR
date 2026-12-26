@@ -9,10 +9,11 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.config import settings
-from src.core.database import TenantContext, activate_tenant_rls
+from src.core.database import TenantContext, activate_auth_bootstrap, activate_tenant_rls
 from src.core.exceptions import ConflictError, ForbiddenError, NotFoundError
+from src.core.passwords import assert_new_password_policy
 from src.core.redis import AuthVersionStore
-from src.core.security import create_access_token, hash_password
+from src.core.security import create_access_token, decrypt_secret, hash_password, verify_totp
 from src.identity.models import Identity, Role, TenantMembership, UserRoleAssignment
 from src.identity.rbac import DEFAULT_ROLE_TEMPLATES, DataScope
 from src.identity.service import write_audit_log
@@ -36,6 +37,8 @@ async def signup_tenant(
     ip_address: str | None = None,
 ) -> TenantSignupResponse:
     """Provision an isolated tenant, default legal entity, 10 RBAC templates, and owner membership."""
+    await activate_auth_bootstrap(session)
+    assert_new_password_policy(payload.password)
     existing_slug = (
         await session.execute(select(Tenant).where(Tenant.slug == payload.company_slug))
     ).scalar_one_or_none()
@@ -178,6 +181,7 @@ async def signup_tenant(
 
 
 async def list_plans(session: AsyncSession) -> list[PlanSummary]:
+    await activate_auth_bootstrap(session)
     plans = (
         await session.execute(select(SubscriptionPlan).order_by(SubscriptionPlan.base_fee_inr))
     ).scalars().all()
@@ -200,6 +204,21 @@ async def create_support_grant(
     payload: SupportAccessGrantCreateRequest,
     ip_address: str | None = None,
 ) -> SupportAccessGrantResponse:
+    if payload.access_level == "edit":
+        identity = (
+            await session.execute(select(Identity).where(Identity.id == ctx.identity_id))
+        ).scalar_one_or_none()
+        if (
+            identity is None
+            or not identity.mfa_enabled
+            or not identity.mfa_secret_enc
+            or not payload.mfa_code
+            or not verify_totp(decrypt_secret(identity.mfa_secret_enc), payload.mfa_code)
+        ):
+            raise ForbiddenError(
+                "Write support access requires a current authenticator code.",
+                code="SUPPORT_WRITE_MFA_REQUIRED",
+            )
     grant = SupportAccessGrant(
         tenant_id=ctx.tenant_id,
         granted_by_identity_id=ctx.identity_id,
@@ -304,6 +323,7 @@ async def assume_support_grant(
     ip_address: str | None = None,
 ) -> SupportAccessAssumeResponse:
     """BUG-110: Exchange an active tenant-consented SupportAccessGrant for a bounded support JWT."""
+    await activate_auth_bootstrap(session)
     identity = (
         await session.execute(select(Identity).where(Identity.id == actor_identity_id))
     ).scalar_one_or_none()

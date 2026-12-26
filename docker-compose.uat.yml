@@ -1,6 +1,7 @@
-# KaryaHR Full-Stack UAT / Testing Stack (Single-VM AWS Mumbai ap-south-1 or Local Docker)
+# KaryaHR Full-Stack UAT / Testing Stack (Single-VM AWS Mumbai or Local Docker)
 # Runs PostgreSQL 16 (FORCE RLS via non-owner karyahr_app role), Redis 7,
 # Alembic Migrator + Demo Seeder, FastAPI, Consolidated Celery Worker, Next.js Standalone UI, and Caddy.
+# Staging refuses to start unless required secrets are present in the environment.
 
 services:
   postgres:
@@ -9,8 +10,9 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: karyahr_migrator
-      POSTGRES_PASSWORD: ${MIGRATOR_DB_PASSWORD:-karyahr_migrator_dev_secret}
+      POSTGRES_PASSWORD: ${MIGRATOR_DB_PASSWORD:?MIGRATOR_DB_PASSWORD is required}
       POSTGRES_DB: karyahr
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD is required}
     volumes:
       - uat_pgdata:/var/lib/postgresql/data
       - ./infra/docker/init-db.sql:/docker-entrypoint-initdb.d/01-init-db.sql:ro
@@ -24,11 +26,13 @@ services:
     image: redis:7-alpine
     container_name: karyahr-uat-redis
     restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes"]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+    command: ["sh", "-c", "redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
     volumes:
       - uat_redisdata:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -46,13 +50,14 @@ services:
         condition: service_healthy
     environment:
       APP_ENV: ${APP_ENV:-staging}
-      MIGRATION_DATABASE_URL: postgresql+asyncpg://karyahr_migrator:${MIGRATOR_DB_PASSWORD:-karyahr_migrator_dev_secret}@postgres:5432/karyahr
-      DATABASE_URL: postgresql+asyncpg://karyahr_app:${APP_DB_PASSWORD:-karyahr_app_dev_secret}@postgres:5432/karyahr
-      REDIS_URL: redis://redis:6379/0
-      CELERY_BROKER_URL: redis://redis:6379/1
-      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-uat-change-me-random-64-byte-jwt-signing-secret-key-2026}
-      ENVELOPE_ENCRYPTION_KEY: ${ENVELOPE_ENCRYPTION_KEY:-uat-change-me-random-32-byte-envelope-encryption-key-26}
-      UAT_DEMO_CREDENTIAL: ${UAT_DEMO_CREDENTIAL:-KaryaUAT#2026}
+      MIGRATION_DATABASE_URL: postgresql+asyncpg://karyahr_migrator:${MIGRATOR_DB_PASSWORD:?MIGRATOR_DB_PASSWORD is required}@postgres:5432/karyahr
+      DATABASE_URL: postgresql+asyncpg://karyahr_app:${APP_DB_PASSWORD:?APP_DB_PASSWORD is required}@postgres:5432/karyahr
+      REDIS_URL: redis://:${REDIS_PASSWORD:?REDIS_PASSWORD is required}@redis:6379/0
+      CELERY_BROKER_URL: redis://:${REDIS_PASSWORD:?REDIS_PASSWORD is required}@redis:6379/1
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY is required}
+      ENVELOPE_ENCRYPTION_KEY: ${ENVELOPE_ENCRYPTION_KEY:?ENVELOPE_ENCRYPTION_KEY is required}
+      UAT_DEMO_CREDENTIAL: ${UAT_DEMO_CREDENTIAL:?UAT_DEMO_CREDENTIAL is required}
+      UAT_DEMO_MFA_SECRET: ${UAT_DEMO_MFA_SECRET:?UAT_DEMO_MFA_SECRET is required}
     command:
       - /bin/sh
       - -c
@@ -73,18 +78,18 @@ services:
         condition: service_healthy
     environment:
       APP_ENV: ${APP_ENV:-staging}
-      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
       CORS_ORIGINS: '${CORS_ORIGINS:-["https://uat.spekkatech.com","http://localhost:3000"]}'
-      DATABASE_URL: postgresql+asyncpg://karyahr_app:${APP_DB_PASSWORD:-karyahr_app_dev_secret}@postgres:5432/karyahr
-      MIGRATION_DATABASE_URL: postgresql+asyncpg://karyahr_migrator:${MIGRATOR_DB_PASSWORD:-karyahr_migrator_dev_secret}@postgres:5432/karyahr
-      REDIS_URL: redis://redis:6379/0
-      CELERY_BROKER_URL: redis://redis:6379/1
-      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-uat-change-me-random-64-byte-jwt-signing-secret-key-2026}
-      ENVELOPE_ENCRYPTION_KEY: ${ENVELOPE_ENCRYPTION_KEY:-uat-change-me-random-32-byte-envelope-encryption-key-26}
+      DATABASE_URL: postgresql+asyncpg://karyahr_app:${APP_DB_PASSWORD:?APP_DB_PASSWORD is required}@postgres:5432/karyahr
+      MIGRATION_DATABASE_URL: postgresql+asyncpg://karyahr_migrator:${MIGRATOR_DB_PASSWORD:?MIGRATOR_DB_PASSWORD is required}@postgres:5432/karyahr
+      REDIS_URL: redis://:${REDIS_PASSWORD:?REDIS_PASSWORD is required}@redis:6379/0
+      CELERY_BROKER_URL: redis://:${REDIS_PASSWORD:?REDIS_PASSWORD is required}@redis:6379/1
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY is required}
+      ENVELOPE_ENCRYPTION_KEY: ${ENVELOPE_ENCRYPTION_KEY:?ENVELOPE_ENCRYPTION_KEY is required}
       EMAIL_TRANSPORT: ${EMAIL_TRANSPORT:-ses}
       SES_FROM_EMAIL: ${SES_FROM_EMAIL:-titansumit007@gmail.com}
-      SES_REGION: ${SES_REGION:-ap-south-1}
-      AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-ap-south-1}
+      SES_REGION: ${SES_REGION:-[REDACTED]}
+      AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-[REDACTED]}
       PUBLIC_APP_URL: ${PUBLIC_APP_URL:-https://uat.spekkatech.com}
 
   worker:
@@ -102,11 +107,11 @@ services:
         condition: service_healthy
     environment:
       APP_ENV: ${APP_ENV:-staging}
-      DATABASE_URL: postgresql+asyncpg://karyahr_app:${APP_DB_PASSWORD:-karyahr_app_dev_secret}@postgres:5432/karyahr
-      REDIS_URL: redis://redis:6379/0
-      CELERY_BROKER_URL: redis://redis:6379/1
-      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-uat-change-me-random-64-byte-jwt-signing-secret-key-2026}
-      ENVELOPE_ENCRYPTION_KEY: ${ENVELOPE_ENCRYPTION_KEY:-uat-change-me-random-32-byte-envelope-encryption-key-26}
+      DATABASE_URL: postgresql+asyncpg://karyahr_app:${APP_DB_PASSWORD:?APP_DB_PASSWORD is required}@postgres:5432/karyahr
+      REDIS_URL: redis://:${REDIS_PASSWORD:?REDIS_PASSWORD is required}@redis:6379/0
+      CELERY_BROKER_URL: redis://:${REDIS_PASSWORD:?REDIS_PASSWORD is required}@redis:6379/1
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY is required}
+      ENVELOPE_ENCRYPTION_KEY: ${ENVELOPE_ENCRYPTION_KEY:?ENVELOPE_ENCRYPTION_KEY is required}
     command:
       - /app/.venv/bin/celery
       - -A

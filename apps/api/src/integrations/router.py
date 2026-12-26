@@ -312,3 +312,8 @@ async def discover_enterprise_sso(
     session: AsyncSession = Depends(get_platform_db, scope="function"),
 ) -> SsoDiscoverResponse:
     return await service.discover_public_sso(session, payload)
+
+
+@router.get("/public/sso/callback")
+async def enterprise_sso_callback(state: str, code: str) -> dict[str, str]:
+    return await service.complete_public_sso_callback(state=state, code=code)

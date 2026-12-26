@@ -75,7 +75,9 @@ from src.attendance.service import (
     upsert_employee_shift_assignment,
 )
 from src.attendance.team_today import team_attendance_today
+from src.core.client_ip import extract_client_ip
 from src.core.database import TenantContext, activate_tenant_rls, get_platform_db
+from src.core.rate_limit import enforce_rate_limit
 from src.core.redis import AuthVersionStore, get_auth_store
 from src.identity.dependencies import get_tenant_db, require_permission
 
@@ -248,17 +250,36 @@ async def post_punch(
 
 @router.post("/biometric/push", response_model=BiometricPushResponse)
 async def biometric_push(
+    request: Request,
     payload: BiometricPushRequest,
     tenant_id: uuid.UUID = Header(..., alias="X-Tenant-ID"),
     api_key: str = Header(..., alias="X-Biometric-Key"),
+    timestamp: str | None = Header(default=None, alias="X-Biometric-Timestamp"),
+    signature: str | None = Header(default=None, alias="X-Biometric-Signature"),
     session: AsyncSession = Depends(get_platform_db, scope="function"),
+    auth_store: AuthVersionStore = Depends(get_auth_store),
 ) -> BiometricPushResponse:
+    await enforce_rate_limit(
+        auth_store,
+        scope="biometric",
+        identifier=f"{extract_client_ip(request)}:{payload.device_id}",
+        limit=60,
+        ttl_seconds=60,
+        message="Too many biometric pushes. Please wait before trying again.",
+    )
+    from src.core.database import activate_auth_bootstrap
+
+    await activate_auth_bootstrap(session)
     await activate_tenant_rls(session, tenant_id=tenant_id)
+    raw_body = await request.body()
     return await ingest_biometric_push(
         session=session,
         tenant_id=tenant_id,
         raw_api_key=api_key,
         payload=payload,
+        timestamp_header=timestamp,
+        signature_header=signature,
+        raw_body=raw_body,
     )
 
 

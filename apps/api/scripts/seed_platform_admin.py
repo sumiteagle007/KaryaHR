@@ -1,6 +1,7 @@
 """Seed a local KaryaHR Platform Owner for console verification.
 
 This script is for local development only. It does not change UAT or production.
+Credentials must come from the environment; there are no committed defaults.
 
 Usage:
     uv run python scripts/seed_platform_admin.py
@@ -17,49 +18,51 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from sqlalchemy import select
 
-from src.core.database import get_session_factory
+from src.core.database import activate_auth_bootstrap, get_session_factory
 from src.core.security import encrypt_secret, hash_password
 from src.identity.models import Identity
 
-PLATFORM_EMAIL = os.environ.get("KARYAHR_PLATFORM_ADMIN_EMAIL", "platform@karyahr.in")
 PLATFORM_NAME = "KaryaHR Platform Owner"
-PLATFORM_MFA_SECRET = os.environ.get("KARYAHR_PLATFORM_ADMIN_MFA_SECRET", "KARYAHRPLATFORMADMINMFASECRET")
 
 
-def _password() -> str:
-    return os.environ.get(
-        "KARYAHR_PLATFORM_ADMIN_PASSWORD",
-        os.environ.get("UAT_DEMO_CREDENTIAL", "KaryaUAT#2026"),
-    )
+def _require_env(name: str) -> str:
+    value = os.environ.get(name, "").strip()
+    if not value:
+        raise RuntimeError(f"{name} must be set in the environment.")
+    return value
 
 
 async def seed() -> None:
+    email = _require_env("KARYAHR_PLATFORM_ADMIN_EMAIL")
+    password = _require_env("KARYAHR_PLATFORM_ADMIN_PASSWORD")
+    mfa_secret = _require_env("KARYAHR_PLATFORM_ADMIN_MFA_SECRET")
     factory = get_session_factory()
     async with factory() as session:
         async with session.begin():
+            await activate_auth_bootstrap(session)
             identity = (
-                await session.execute(select(Identity).where(Identity.email == PLATFORM_EMAIL))
+                await session.execute(select(Identity).where(Identity.email == email))
             ).scalar_one_or_none()
             if identity is None:
                 identity = Identity(
-                    email=PLATFORM_EMAIL,
+                    email=email,
                     full_name=PLATFORM_NAME,
-                    password_hash=hash_password(_password()),
+                    password_hash=hash_password(password),
                     is_platform_admin=True,
                     mfa_enabled=True,
-                    mfa_secret_enc=encrypt_secret(PLATFORM_MFA_SECRET),
+                    mfa_secret_enc=encrypt_secret(mfa_secret),
                     status="active",
                 )
                 session.add(identity)
             else:
                 identity.full_name = PLATFORM_NAME
-                identity.password_hash = hash_password(_password())
+                identity.password_hash = hash_password(password)
                 identity.is_platform_admin = True
                 identity.mfa_enabled = True
-                identity.mfa_secret_enc = encrypt_secret(PLATFORM_MFA_SECRET)
+                identity.mfa_secret_enc = encrypt_secret(mfa_secret)
                 identity.status = "active"
                 identity.deleted_at = None
-    print(f"Platform owner ready: {PLATFORM_EMAIL}")
+    print(f"Platform owner ready: {email}")
 
 
 if __name__ == "__main__":

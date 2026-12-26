@@ -78,6 +78,7 @@ async def issue_selfie_upload(
                 "Bucket": settings.s3_upload_bucket.strip(),
                 "Key": s3_key,
                 "ContentType": SELFIE_CONTENT_TYPE,
+                "ContentLength": SELFIE_MAX_BYTES,
             },
             ExpiresIn=SELFIE_TTL_SECONDS,
             HttpMethod="PUT",
@@ -147,6 +148,20 @@ async def assert_punch_selfie(
             raise ValidationError("Selfie exceeds the 2 MB upload limit.", code="SELFIE_TOO_LARGE")
         if content_type.split(";")[0].strip().lower() != SELFIE_CONTENT_TYPE:
             raise ValidationError("Selfie uploads must be image/webp.", code="SELFIE_CONTENT_TYPE")
+        try:
+            obj = client.get_object(
+                Bucket=settings.s3_upload_bucket.strip(),
+                Key=s3_key,
+                Range="bytes=0-15",
+            )
+            header = obj["Body"].read(16)
+        except Exception as exc:
+            raise ForbiddenError(
+                "Selfie object was not found for this upload grant.",
+                code="SELFIE_OBJECT_MISSING",
+            ) from exc
+        if len(header) < 12 or header[0:4] != b"RIFF" or header[8:12] != b"WEBP":
+            raise ValidationError("Selfie file is not a valid WebP image.", code="SELFIE_INVALID_WEBP")
     elif _is_dev_env():
         path = _local_path(s3_key)
         if not path.is_file():

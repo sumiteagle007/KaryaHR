@@ -16,9 +16,11 @@ import httpx
 import pytest
 import redis
 
+from tests.live_login import login_access_token
+
 API_BASE = os.environ.get("KARYAHR_API_BASE", "http://127.0.0.1:18765")
 REQUIRE_LIVE = os.environ.get("KARYAHR_REQUIRE_LIVE", "").strip().lower() in {"1", "true", "yes"}
-DEMO_PASSWORD = os.environ.get("UAT_DEMO_CREDENTIAL", "KaryaUAT#2026")
+DEMO_PASSWORD = os.environ.get("UAT_DEMO_CREDENTIAL", "")
 EMPLOYEE_EMAIL = "employee@acmeindia.in"
 HR_EMAIL = "hr@acmeindia.in"
 MANAGER_EMAIL = "manager@acmeindia.in"
@@ -42,16 +44,7 @@ def client() -> httpx.Client:
 
 
 def _login(client: httpx.Client, email: str) -> str:
-    response = client.post(
-        "/api/v1/auth/login",
-        json={"email": email, "password": DEMO_PASSWORD, "tenant_slug": TENANT_SLUG},
-    )
-    assert response.status_code == 200, response.text
-    body = response.json()
-    assert body["status"] == "authenticated", body
-    token = body["access_token"]
-    assert token
-    return str(token)
+    return login_access_token(client, email)
 
 
 def _auth(token: str) -> dict[str, str]:

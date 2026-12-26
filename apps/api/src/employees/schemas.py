@@ -49,13 +49,13 @@ class EmployeeCreateRequest(BaseModel):
     annual_ctc: Decimal = Field(default=Decimal("0.00"), ge=0)
     sensitive: SensitiveInput | None = None
     provision_login: bool = False
-    initial_password: str | None = Field(default=None, min_length=8, max_length=128)
+    initial_password: str | None = Field(default=None, min_length=12, max_length=128)
     role_codes: list[str] = Field(default_factory=lambda: ["employee"])
     shift_id: uuid.UUID | None = None
 
 
 class EmployeeAccessProvisionRequest(BaseModel):
-    password: str | None = Field(default=None, min_length=8, max_length=128)
+    password: str | None = Field(default=None, min_length=12, max_length=128)
     role_codes: list[str] = Field(default_factory=lambda: ["employee"], min_length=1)
     data_scope: Literal["TENANT_ALL", "SCOPED", "DEPT", "SUB_TREE", "DIRECT", "SELF"] | None = None
 

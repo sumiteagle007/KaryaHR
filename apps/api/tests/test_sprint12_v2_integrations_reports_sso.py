@@ -248,7 +248,7 @@ def test_custom_report_projection_e164_phone_and_enterprise_sso_discovery() -> N
         normalize_e164_phone("12345")
     assert ph_err.value.code == "INVALID_E164_PHONE"
 
-    auth_url, state = build_sso_authorization_url(
+    auth_url, state, _nonce, _verifier = build_sso_authorization_url(
         authorization_endpoint="https://login.microsoftonline.com/common/oauth2/v2.0/authorize",
         client_id="entra-client-123",
         redirect_uri="https://app.karyahr.in/sso/callback",

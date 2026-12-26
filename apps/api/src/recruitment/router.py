@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import uuid
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.core.client_ip import extract_client_ip
 from src.core.database import TenantContext, get_platform_db
+from src.core.rate_limit import enforce_rate_limit
+from src.core.redis import AuthVersionStore, get_auth_store
 from src.identity.dependencies import (
     get_tenant_db,
     require_any_permission,
@@ -122,8 +125,18 @@ async def apply_to_public_job(
     tenant_slug: str,
     job_id: uuid.UUID,
     payload: PublicCareerApplyRequest,
+    request: Request,
     session: AsyncSession = Depends(get_platform_db, scope="function"),
+    auth_store: AuthVersionStore = Depends(get_auth_store),
 ) -> CandidateResponse:
+    await enforce_rate_limit(
+        auth_store,
+        scope="careers_apply",
+        identifier=extract_client_ip(request),
+        limit=10,
+        ttl_seconds=3600,
+        message="Too many applications from this network. Please wait before trying again.",
+    )
     return await service.apply_public_career_job(
         session, tenant_slug=tenant_slug, job_id=job_id, payload=payload
     )

@@ -21,8 +21,8 @@ jobs:
       run:
         working-directory: apps/api
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a
         with:
           version: "0.5.11"
           enable-cache: true
@@ -36,6 +36,8 @@ jobs:
         run: uv run mypy src scripts/seed_uat_demo.py scripts/verify_schema_drift.py
       - name: Expand-and-Contract Alembic Migration Linter
         run: uv run python scripts/lint_migrations.py
+      - name: Reject interpolated SQL
+        run: uv run python scripts/check_raw_sql.py
       - name: Execute Pytest suite
         run: uv run pytest -v
       - name: Fail on high Python advisories
@@ -51,6 +53,7 @@ jobs:
           POSTGRES_USER: karyahr_migrator
           POSTGRES_PASSWORD: karyahr_migrator_ci_secret
           POSTGRES_DB: karyahr
+          APP_DB_PASSWORD: karyahr_app_ci_secret
         ports:
           - 5432:5432
         options: >-
@@ -70,29 +73,47 @@ jobs:
     env:
       APP_ENV: staging
       COOKIE_SECURE: "false"
+      PUBLIC_APP_URL: http://127.0.0.1:8000
       MIGRATION_DATABASE_URL: postgresql+asyncpg://karyahr_migrator:karyahr_migrator_ci_secret@127.0.0.1:5432/karyahr
-      DATABASE_URL: postgresql+asyncpg://karyahr_app:karyahr_app_dev_secret@127.0.0.1:5432/karyahr
+      DATABASE_URL: postgresql+asyncpg://karyahr_app:karyahr_app_ci_secret@127.0.0.1:5432/karyahr
       REDIS_URL: redis://127.0.0.1:6379/0
       CELERY_BROKER_URL: redis://127.0.0.1:6379/1
-      JWT_SECRET_KEY: ci-staging-random-64-byte-jwt-signing-secret-key-for-e2e-2026
-      ENVELOPE_ENCRYPTION_KEY: ci-staging-random-32-byte-envelope-encryption-key-for-e2e-26
-      UAT_DEMO_CREDENTIAL: KaryaCI@2026
       EMAIL_TRANSPORT: log
       MAIL_OUTBOX_PATH: /tmp/karyahr-mail-outbox.jsonl
     defaults:
       run:
         working-directory: apps/api
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a
         with:
           version: "0.5.11"
           enable-cache: true
+      - name: Generate ephemeral CI secrets
+        run: |
+          python3 - <<'PY'
+          import base64, os, secrets, string
+          alphabet = string.ascii_letters + string.digits
+          def mixed(n: int) -> str:
+              while True:
+                  value = "".join(secrets.choice(alphabet) for _ in range(n))
+                  if any(c.islower() for c in value) and any(c.isupper() for c in value) and any(c.isdigit() for c in value):
+                      return value
+          path = os.environ["GITHUB_ENV"]
+          mfa_secret = base64.b32encode(secrets.token_bytes(20)).decode("ascii").rstrip("=")
+          with open(path, "a", encoding="utf-8") as handle:
+              handle.write(f"JWT_SECRET_KEY={secrets.token_hex(32)}\n")
+              handle.write(f"ENVELOPE_ENCRYPTION_KEY={secrets.token_hex(32)}\n")
+              handle.write(f"UAT_DEMO_CREDENTIAL={mixed(16)}\n")
+              handle.write(f"UAT_DEMO_MFA_SECRET={mfa_secret}\n")
+          PY
       - name: Set up Python 3.12
         run: uv python install 3.12
       - name: Install locked dependencies
         run: uv sync --frozen
       - name: Bootstrap non-owner karyahr_app role & schemas (init-db.sql)
+        env:
+          APP_DB_PASSWORD: karyahr_app_ci_secret
         run: |
           PGPASSWORD=karyahr_migrator_ci_secret psql \
             -h 127.0.0.1 -U karyahr_migrator -d karyahr \
@@ -115,18 +136,28 @@ jobs:
             sleep 1
           done
           curl -fsS http://127.0.0.1:8000/health | grep -q '"status":"ok"'
-          TOKEN=$(curl -fsS -X POST http://127.0.0.1:8000/api/v1/auth/login \
-            -H "Content-Type: application/json" \
-            -d '{"email":"hr@acmeindia.in","password":"KaryaCI@2026"}' \
-            | python3 -c "import sys,json; data=json.load(sys.stdin); assert data['status']=='authenticated'; print(data['access_token'])")
-          curl -fsS http://127.0.0.1:8000/api/v1/employees \
-            -H "Authorization: Bearer $TOKEN" \
-            | python3 -c "import sys,json; data=json.load(sys.stdin); assert data['total']==6, data"
-          curl -fsS -X POST http://127.0.0.1:8000/api/v1/auth/login \
-            -H "Content-Type: application/json" \
-            -d '{"email":"owner@acmeindia.in","password":"KaryaCI@2026","tenant_slug":"acme-india"}' \
-            | python3 -c "import sys,json; data=json.load(sys.stdin); assert data['status']=='mfa_enrollment_required', data"
-          echo "Live PostgreSQL 16 FORCE RLS E2E smoke assertions passed."
+          uv run python - <<'PY'
+          import os
+          import httpx
+          from tests.live_login import login_access_token
+          client = httpx.Client(base_url="http://127.0.0.1:8000", timeout=20.0)
+          token = login_access_token(client, "hr@acmeindia.in")
+          employees = client.get("/api/v1/employees", headers={"Authorization": f"Bearer {token}"})
+          employees.raise_for_status()
+          data = employees.json()
+          assert data["total"] == 6, data
+          owner = client.post(
+              "/api/v1/auth/login",
+              json={
+                  "email": "owner@acmeindia.in",
+                  "password": os.environ["UAT_DEMO_CREDENTIAL"],
+                  "tenant_slug": "acme-india",
+              },
+          )
+          owner.raise_for_status()
+          assert owner.json()["status"] == "mfa_required", owner.json()
+          print("Live PostgreSQL 16 FORCE RLS E2E smoke assertions passed.")
+          PY
       - name: P0 authorization and session regression tests
         env:
           KARYAHR_API_BASE: http://127.0.0.1:8000
@@ -150,8 +181,8 @@ jobs:
       run:
         working-directory: apps/web
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: "22"
       - name: Install dependencies
@@ -171,17 +202,17 @@ jobs:
     name: Container Build Verification (API & Web Dockerfiles)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f
       - name: Verify API multi-stage Docker build
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8
         with:
           context: ./apps/api
           push: false
           cache-from: type=gha,scope=api
           cache-to: type=gha,mode=max,scope=api
       - name: Verify Web standalone Docker build
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8
         with:
           context: ./apps/web
           push: false
@@ -190,14 +221,14 @@ jobs:
           cache-to: type=gha,mode=max,scope=web
 
   terraform-iac:
-    name: Infrastructure (AWS ap-south-1 Terraform Format & Validate)
+    name: Infrastructure (AWS Terraform Format & Validate)
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: infra/terraform
     steps:
-      - uses: actions/checkout@v4
-      - uses: hashicorp/setup-terraform@v3
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
         with:
           terraform_version: "1.7.5"
       - name: Terraform format check

@@ -10,7 +10,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.core.database import get_platform_db, get_session_factory
+from src.core.database import activate_auth_bootstrap, activate_identity_rls, get_platform_db, get_session_factory
 from src.core.exceptions import ForbiddenError, UnauthorizedError
 from src.core.redis import AuthVersionStore, get_auth_store
 from src.core.security import decode_token
@@ -59,12 +59,10 @@ class PlatformAdminContext:
 
 
 def _client_ip(request: Request) -> str | None:
-    forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        return forwarded.split(",")[0].strip() or None
-    if request.client and request.client.host:
-        return request.client.host
-    return None
+    from src.core.client_ip import extract_client_ip
+
+    ip = extract_client_ip(request)
+    return None if ip == "unknown" else ip
 
 
 async def get_platform_admin_context(
@@ -78,9 +76,13 @@ async def get_platform_admin_context(
     token_av = int(payload["av"])
     try:
         current_av = await auth_store.get_platform_auth_version(identity_id)
-    except Exception:
-        current_av = None
-    if current_av is not None and current_av != token_av:
+        denied = await auth_store.is_access_jti_denied(str(payload.get("jti") or ""))
+    except Exception as exc:
+        raise UnauthorizedError(
+            "Session store unavailable. Please sign in again.",
+            code="SESSION_STORE_UNAVAILABLE",
+        ) from exc
+    if denied or (current_av is not None and current_av != token_av):
         raise UnauthorizedError(
             "Your session permissions were updated or revoked. Please sign in again.",
             code="SESSION_REVOKED",
@@ -88,6 +90,8 @@ async def get_platform_admin_context(
     factory = get_session_factory()
     async with factory() as session:
         async with session.begin():
+            await activate_auth_bootstrap(session)
+            await activate_identity_rls(session, identity_id=identity_id)
             identity = (
                 await session.execute(select(Identity).where(Identity.id == identity_id))
             ).scalar_one_or_none()
