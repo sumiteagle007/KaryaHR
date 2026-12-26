@@ -286,10 +286,9 @@ async def test_workflow_engine_emits_in_app_notifications() -> None:
 def test_form_validation_422_and_tampered_jwt_401() -> None:
     client = TestClient(app)
     r = client.post("/api/v1/platform/signup", json={})
-    assert r.status_code == 422
+    assert r.status_code == 401
     body = r.json()
-    assert body["code"] == "VALIDATION_ERROR"
-    assert len(body["field_errors"]) >= 4
+    assert body["code"] == "UNAUTHORIZED"
 
     assert client.get("/api/v1/employees").status_code == 401
     assert (

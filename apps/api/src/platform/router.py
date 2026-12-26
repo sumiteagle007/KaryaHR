@@ -1,4 +1,4 @@
-"""Platform HTTP endpoints: self-serve signup, plans, and consent-based Support Access."""
+"""Platform HTTP endpoints: platform-owner workspace signup, plans, and consent-based Support Access."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from src.core.database import TenantContext, get_platform_db
 from src.core.rate_limit import enforce_rate_limit
 from src.core.redis import AuthVersionStore, get_auth_store
 from src.identity.dependencies import get_current_context, get_tenant_db, require_permission
+from src.platform.console_router import PlatformAdminContext, get_platform_admin_context
 from src.platform.schemas import (
     PlanSummary,
     SupportAccessAssumeResponse,
@@ -42,9 +43,11 @@ async def get_plans(session: AsyncSession = Depends(get_platform_db, scope="func
 async def tenant_signup(
     payload: TenantSignupRequest,
     request: Request,
+    ctx: PlatformAdminContext = Depends(get_platform_admin_context),
     session: AsyncSession = Depends(get_platform_db, scope="function"),
     auth_store: AuthVersionStore = Depends(get_auth_store),
 ) -> TenantSignupResponse:
+    _ = ctx
     client_ip = extract_client_ip(request)
     await enforce_rate_limit(
         auth_store,

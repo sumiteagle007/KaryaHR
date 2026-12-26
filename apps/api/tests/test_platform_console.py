@@ -53,6 +53,23 @@ def test_console_rejects_missing_credentials() -> None:
     assert res.status_code == 401
 
 
+def test_public_signup_rejects_missing_platform_session() -> None:
+    client = TestClient(app)
+    res = client.post(
+        "/api/v1/platform/signup",
+        json={
+            "company_name": "Public Signup Co",
+            "company_slug": "public-signup-co",
+            "owner_name": "Visitor Owner",
+            "owner_email": "visitor@example.com",
+            "password": "Enterprise@2026!",
+            "plan_code": "growth",
+        },
+    )
+    assert res.status_code == 401
+    assert res.json()["code"] == "UNAUTHORIZED"
+
+
 def _live_client() -> httpx.Client | None:
     client = httpx.Client(base_url=API_BASE, timeout=20.0)
     try:

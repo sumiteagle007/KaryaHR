@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Building2, LockKeyhole, ShieldCheck, Users } from "lucide-react";
+import { Building2, LockKeyhole, ShieldCheck, Users } from "lucide-react";
 import { KaryaLogo } from "@/components/brand/logo";
 
 const pillars = [
@@ -50,12 +50,6 @@ export function LandingPage() {
             >
               Platform owner login
             </Link>
-            <Link
-              href="/signup"
-              className="whitespace-nowrap rounded-full bg-white px-3 py-2 text-sm font-semibold text-[#2e1065] shadow-lg shadow-indigo-950/30 hover:bg-cyan-50 sm:px-4"
-            >
-              Start a workspace
-            </Link>
           </nav>
         </header>
 
@@ -72,13 +66,6 @@ export function LandingPage() {
               into one secure workspace for growing companies.
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <Link
-                href="/signup"
-                className="inline-flex items-center justify-center gap-2 rounded-full bg-cyan-300 px-5 py-3 text-sm font-semibold text-[#1e1b4b] hover:bg-cyan-200"
-              >
-                Create your workspace
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
               <Link
                 href="/login/employee"
                 className="inline-flex items-center justify-center rounded-full border border-white/20 bg-white/5 px-5 py-3 text-sm font-semibold text-white hover:bg-white/10"

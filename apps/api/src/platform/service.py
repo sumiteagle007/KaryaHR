@@ -1,4 +1,4 @@
-"""Platform service: Self-serve tenant signup, role template seeding, and Support Access."""
+"""Platform service: Platform-owner tenant signup, role template seeding, and Support Access."""
 
 from __future__ import annotations
 
