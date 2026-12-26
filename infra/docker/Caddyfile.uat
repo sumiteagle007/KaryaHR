@@ -15,7 +15,6 @@
         X-Frame-Options "DENY"
         Referrer-Policy "strict-origin-when-cross-origin"
         Permissions-Policy "geolocation=(self), camera=(self), microphone=()"
-        Content-Security-Policy "default-src 'self'; base-uri 'self'; frame-ancestors 'none'; object-src 'none'; img-src 'self' data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; form-action 'self'"
         X-Robots-Tag "noindex, nofollow"
         -Server
         -X-Powered-By
@@ -26,6 +25,11 @@
 
     @backend {
         path /api/* /health /docs* /redoc* /openapi.json
+    }
+
+    # API responses use a lock-down CSP. HTML pages get a per-request nonce CSP from Next.js.
+    header @backend {
+        Content-Security-Policy "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
     }
 
     handle @backend {

@@ -87,3 +87,17 @@ def test_seed_scripts_require_environment_credentials() -> None:
     assert "KaryaUAT#" not in seed
     assert "KARYAHR_PLATFORM_ADMIN_PASSWORD" in platform
     assert "KARYAHRPLATFORMADMINMFASECRET" not in platform
+
+
+def test_web_middleware_sets_nonce_csp() -> None:
+    middleware = open(
+        os.path.join(os.path.dirname(__file__), "..", "..", "web", "src", "middleware.ts"),
+        encoding="utf-8",
+    ).read()
+    caddy = open(
+        os.path.join(os.path.dirname(__file__), "..", "..", "..", "infra", "docker", "Caddyfile.uat"),
+        encoding="utf-8",
+    ).read()
+    assert "nonce-" in middleware
+    assert "strict-dynamic" in middleware
+    assert "script-src 'self';" not in caddy
