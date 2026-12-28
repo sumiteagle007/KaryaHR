@@ -115,4 +115,4 @@ To attach a custom domain with automatic free Let's Encrypt HTTPS:
 powershell -ExecutionPolicy Bypass -File .\infra\scripts\deploy_aws_uat.ps1 -DomainName "uat.yourdomain.com"
 ```
 
-The Graviton replacement host is `i-0d701cf286b84a628` (`c6g.medium`) with Elastic IP `13.126.18.209`. `uat.spekkatech.com` still points at the previous address `3.111.42.35` until that GoDaddy A record is updated. The previous x86 host stays running until DNS is switched.
+UAT runs on Graviton host `i-0d701cf286b84a628` (`c6g.medium`) with Elastic IP `13.126.18.209`. `uat.spekkatech.com` points at that address. The previous x86 host `i-0007ef4bab023f7f6` is stopped and kept for rollback.
