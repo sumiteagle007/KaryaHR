@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarDays, Percent, Plus, Wallet } from "lucide-react";
+import { CalendarDays, Clock, Pencil, Plus } from "lucide-react";
 import { apiFetch, ApiError } from "@/lib/api-client";
 import { generateId } from "@/lib/utils";
 import { useAuth } from "@/lib/auth-context";
@@ -13,8 +13,7 @@ import { Card } from "@/components/ui/card";
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
 import { Drawer } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
-import { KpiCard } from "@/components/ui/kpi-card";
-import { Tabs } from "@/components/ui/tabs";
+import { ProgressRing } from "@/components/ui/progress-ring";
 import { useToast } from "@/components/ui/toast";
 import { formatLabel } from "@/lib/format-label";
 import { PageHeader } from "@/components/ui/page-header";
@@ -23,6 +22,8 @@ interface LeaveBalance {
   leave_type_id: string;
   leave_code: string;
   leave_name: string;
+  opening: string;
+  accrued: string;
   available: string;
   used: string;
   pending: string;
@@ -210,13 +211,15 @@ export default function LeavePage() {
   const remaining = balances.reduce((sum, row) => sum + Number(row.available), 0);
   const taken = balances.reduce((sum, row) => sum + Number(row.used), 0);
   const pendingDays = balances.reduce((sum, row) => sum + Number(row.pending), 0);
+  const totalEntitlement = balances.reduce((sum, row) => {
+    const entitlement = Number(row.opening) + Number(row.accrued);
+    return sum + (entitlement > 0 ? entitlement : Number(row.used) + Number(row.available));
+  }, 0);
   const usedPercent =
-    taken + remaining === 0
+    totalEntitlement === 0
       ? 0
-      : Math.round((taken / (taken + remaining)) * 1000) / 10;
-  const applied = (requestsQ.data ?? []).filter(
-    (row) => row.status === "pending",
-  ).length;
+      : Math.round((taken / totalEntitlement) * 1000) / 10;
+  const applied = pendingDays;
   const lwpBalance = balances.find((row) => {
     const type = typesById.get(row.leave_type_id);
     return row.leave_code === "LWP" || type?.is_paid === false;
@@ -297,122 +300,223 @@ export default function LeavePage() {
           }
         />
 
-        <Tabs
-          activeId={leaveView}
-          onChange={(id) =>
-            setLeaveView(
-              id === "request" || id === "history" ? id : "summary",
-            )
-          }
-          items={[
-            { id: "summary", label: "Summary" },
-            { id: "request", label: "Request" },
-            { id: "history", label: "History", count: requestsQ.data?.length },
-          ]}
-        />
+        <div
+          role="tablist"
+          className="grid grid-cols-3 gap-2 rounded-[var(--karya-radius-md)] bg-[var(--karya-bg-subtle)] p-1"
+        >
+          {(
+            [
+              ["summary", "Summary", CalendarDays],
+              ["request", "Request", Pencil],
+              ["history", "History", Clock],
+            ] as const
+          ).map(([id, label, Icon]) => {
+            const active = leaveView === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setLeaveView(id)}
+                className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-[var(--karya-radius-sm)] px-3 text-[16px] leading-6 font-medium md:min-h-10 ${
+                  active
+                    ? "bg-[var(--karya-brand-solid)] text-white"
+                    : "text-[var(--karya-text-secondary)]"
+                }`}
+              >
+                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                {label}
+              </button>
+            );
+          })}
+        </div>
 
         {leaveView === "summary" && (
           <>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-              <KpiCard
-                label="Remaining"
-                value={remaining.toFixed(2)}
-                hint="Available across leave types"
-                icon={<Wallet className="h-4 w-4" aria-hidden="true" />}
-                domain="absence"
-              />
-              <KpiCard
-                label="Used percent"
-                value={`${usedPercent}%`}
-                hint="Taken ÷ (taken + remaining)"
-                icon={<Percent className="h-4 w-4" aria-hidden="true" />}
-                domain="absence"
-              />
-              <KpiCard
-                label="Applied"
-                value={applied}
-                hint={`${pendingDays.toFixed(2)} days pending`}
-                icon={<CalendarDays className="h-4 w-4" aria-hidden="true" />}
-                domain="absence"
-              />
-              <KpiCard
-                label="Taken"
-                value={taken.toFixed(2)}
-                hint="Used days this leave year"
-                icon={<CalendarDays className="h-4 w-4" aria-hidden="true" />}
-                domain="absence"
-              />
-              <KpiCard
-                label="LWP"
-                value={lwpTaken.toFixed(2)}
-                hint={lwpBalance ? "Leave without pay used" : "No LWP type"}
-                icon={<Wallet className="h-4 w-4" aria-hidden="true" />}
-                domain="absence"
-              />
+            <Card>
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                  <h2 className="karya-section-title text-[var(--karya-text-primary)]">
+                    Leave Overview
+                  </h2>
+                  <p className="mt-2 text-[16px] leading-6 text-[var(--karya-text-secondary)]">
+                    Balance across all leave types
+                  </p>
+                </div>
+                <span className="karya-caption rounded-full bg-[var(--karya-brand-soft)] px-3 py-1 tabular-nums text-[var(--karya-brand)]">
+                  {balances.length} Types
+                </span>
+              </div>
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-6">
+                <div>
+                  <p className="karya-caption text-[var(--karya-text-muted)]">
+                    Remaining
+                  </p>
+                  <p className="karya-kpi-value mt-2 text-[var(--karya-text-primary)]">
+                    {remaining.toFixed(2)}{" "}
+                    <span className="text-[16px] leading-6 font-medium text-[var(--karya-text-secondary)]">
+                      days
+                    </span>
+                  </p>
+                  <p className="mt-2 text-[16px] leading-6 text-[var(--karya-text-secondary)]">
+                    out of {totalEntitlement.toFixed(2)} total
+                  </p>
+                </div>
+                <ProgressRing value={usedPercent} label="used" />
+              </div>
+              <div className="mt-6 grid grid-cols-3 gap-2 sm:gap-3">
+                <div className="rounded-[var(--karya-radius-md)] border border-[var(--karya-warning-border)] bg-[var(--karya-warning-bg)] p-4">
+                  <p className="karya-caption text-[var(--karya-warning-fg)]">
+                    Applied
+                  </p>
+                  <p className="mt-2 text-[20px] leading-7 font-semibold tabular-nums text-[var(--karya-warning-fg)]">
+                    {applied.toFixed(1)}
+                  </p>
+                </div>
+                <div className="rounded-[var(--karya-radius-md)] border border-[var(--karya-success-border)] bg-[var(--karya-success-bg)] p-4">
+                  <p className="karya-caption text-[var(--karya-success-fg)]">
+                    Taken
+                  </p>
+                  <p className="mt-2 text-[20px] leading-7 font-semibold tabular-nums text-[var(--karya-success-fg)]">
+                    {taken.toFixed(1)}
+                  </p>
+                </div>
+                <div className="rounded-[var(--karya-radius-md)] border border-[var(--karya-danger-border)] bg-[var(--karya-danger-bg)] p-4">
+                  <p className="karya-caption text-[var(--karya-danger-fg)]">
+                    LWP
+                  </p>
+                  <p className="mt-2 text-[20px] leading-7 font-semibold tabular-nums text-[var(--karya-danger-fg)]">
+                    {lwpTaken.toFixed(1)}
+                  </p>
+                </div>
+              </div>
+            </Card>
+
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="karya-section-title text-[var(--karya-text-primary)]">
+                Leave Types
+              </h2>
+              <span className="karya-caption rounded-full bg-[var(--karya-brand-soft)] px-3 py-1 tabular-nums text-[var(--karya-brand)]">
+                {balances.length} types
+              </span>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {balances.map((b) => (
-                <button
-                  key={b.leave_type_id}
-                  type="button"
-                  onClick={() => setLedgerType(b)}
-                  className="karya-glass-1 rounded-[var(--karya-radius-md)] p-4 text-left transition-[border-color,background-color] duration-[180ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] hover:border-[var(--karya-glass-1-border-hover)]"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono karya-caption font-semibold text-[var(--karya-brand)]">
-                      {b.leave_code}
-                    </span>
-                    <span className="karya-caption text-[var(--karya-text-muted)]">
-                      View Ledger
-                    </span>
-                  </div>
-                  <p className="mt-2 tabular-nums karya-kpi-value font-semibold">
-                    {b.available}
-                  </p>
-                  <p className="text-[16px] leading-6 text-[var(--karya-text-secondary)]">
-                    {b.leave_name}
-                  </p>
-                  <div className="mt-3 h-2 overflow-hidden rounded-full bg-[var(--karya-bg-subtle)]">
-                    <div
-                      className="h-full rounded-full bg-[var(--karya-brand)]"
-                      style={{
-                        width: `${Math.min(
-                          100,
-                          (Number(b.used) /
-                            Math.max(Number(b.used) + Number(b.available), 1)) *
-                            100,
-                        )}%`,
-                      }}
-                    />
-                  </div>
-                  <p className="mt-2 karya-caption text-[var(--karya-text-muted)]">
-                    Used {b.used} · Available {b.available}
-                  </p>
-                </button>
-              ))}
+            <div className="space-y-4">
+              {balances.map((b) => {
+                const entitlement =
+                  Number(b.opening) + Number(b.accrued) ||
+                  Number(b.used) + Number(b.available);
+                const usedPct =
+                  entitlement === 0
+                    ? 0
+                    : Math.round((Number(b.used) / entitlement) * 1000) / 10;
+                const type = typesById.get(b.leave_type_id);
+                const typeLwp =
+                  b.leave_code === "LWP" || type?.is_paid === false
+                    ? Number(b.used)
+                    : 0;
+                return (
+                  <button
+                    key={b.leave_type_id}
+                    type="button"
+                    onClick={() => setLedgerType(b)}
+                    className="karya-glass-1 w-full rounded-[var(--karya-radius-md)] p-4 text-left transition-[border-color,background-color] duration-[180ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] hover:border-[var(--karya-glass-1-border-hover)]"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[var(--karya-radius-sm)] bg-[var(--karya-brand-solid)] font-mono text-[16px] leading-6 font-semibold text-white">
+                          {b.leave_code}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-[16px] leading-6 font-semibold text-[var(--karya-text-primary)]">
+                            {b.leave_name}
+                          </p>
+                          <p className="karya-caption text-[var(--karya-text-muted)]">
+                            Total entitlement {entitlement.toFixed(2)} days
+                          </p>
+                        </div>
+                      </div>
+                      <span className="karya-caption shrink-0 rounded-full bg-[var(--karya-warning-bg)] px-3 py-1 tabular-nums text-[var(--karya-warning-fg)]">
+                        {Number(b.available).toFixed(2)} left
+                      </span>
+                    </div>
+                    <div className="mt-4 flex items-center justify-between gap-3 karya-caption text-[var(--karya-text-muted)]">
+                      <span>{usedPct}% used</span>
+                      <span className="tabular-nums">
+                        {Number(b.used).toFixed(1)} of {entitlement.toFixed(2)}{" "}
+                        taken
+                      </span>
+                    </div>
+                    <div className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--karya-bg-subtle)]">
+                      <div
+                        className="h-full rounded-full bg-[var(--karya-brand)]"
+                        style={{ width: `${Math.min(100, usedPct)}%` }}
+                      />
+                    </div>
+                    <div className="mt-4 grid grid-cols-3 gap-2 rounded-[var(--karya-radius-md)] bg-[var(--karya-bg-subtle)] p-3 text-center">
+                      <div>
+                        <p className="karya-caption text-[var(--karya-text-muted)]">
+                          Applied
+                        </p>
+                        <p className="mt-1 text-[16px] leading-6 font-semibold tabular-nums">
+                          {Number(b.pending).toFixed(1)}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="karya-caption text-[var(--karya-text-muted)]">
+                          Taken
+                        </p>
+                        <p className="mt-1 text-[16px] leading-6 font-semibold tabular-nums">
+                          {Number(b.used).toFixed(1)}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="karya-caption text-[var(--karya-text-muted)]">
+                          LWP
+                        </p>
+                        <p className="mt-1 text-[16px] leading-6 font-semibold tabular-nums">
+                          {typeLwp.toFixed(1)}
+                        </p>
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </>
         )}
 
         {leaveView === "request" && (
-          <Card>
-            <h2 className="karya-section-title text-[var(--karya-text-primary)]">
-              Request leave
-            </h2>
+          <div className="space-y-4">
+            <Card>
+              <div className="flex items-center gap-3">
+                <span className="flex h-12 w-12 items-center justify-center rounded-[var(--karya-radius-sm)] bg-[var(--karya-brand-soft)] text-[var(--karya-brand)]">
+                  <Pencil className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <div>
+                  <h2 className="karya-section-title text-[var(--karya-text-primary)]">
+                    Apply for Leave
+                  </h2>
+                  <p className="mt-1 text-[16px] leading-6 text-[var(--karya-text-secondary)]">
+                    Fill in the details below to submit your request.
+                  </p>
+                </div>
+              </div>
+            </Card>
             <form
               onSubmit={(e) => {
                 e.preventDefault();
                 applyMutation.mutate();
               }}
-              className="mt-6 space-y-4"
+              className="space-y-4"
             >
               <div className="flex flex-col gap-2">
                 <label
                   htmlFor="leave_type"
                   className="karya-caption text-[var(--karya-text-primary)]"
                 >
-                  Leave type
+                  Leave Type
                 </label>
                 <select
                   id="leave_type"
@@ -421,7 +525,7 @@ export default function LeavePage() {
                   onChange={(e) => setLeaveTypeId(e.target.value)}
                   className={selectClass}
                 >
-                  <option value="">Select leave type...</option>
+                  <option value="">Select Leave Type</option>
                   {balances.map((b) => (
                     <option key={b.leave_type_id} value={b.leave_type_id}>
                       {b.leave_name} ({b.leave_code}) — {b.available} avail
@@ -432,39 +536,54 @@ export default function LeavePage() {
 
               <div className="flex flex-col gap-2">
                 <p className="karya-caption text-[var(--karya-text-primary)]">
-                  Duration
+                  Day Type
                 </p>
-                <div className="flex flex-wrap gap-2">
-                  <Button
+                <div className="grid grid-cols-2 gap-3">
+                  <button
                     type="button"
-                    variant="outline"
                     aria-pressed={dayMode === "full"}
-                    className={
-                      dayMode === "full"
-                        ? "border-[var(--karya-brand)] text-[var(--karya-brand)]"
-                        : undefined
-                    }
                     onClick={() => setFullOrHalf("full")}
+                    className={`flex min-h-12 items-center justify-between rounded-[var(--karya-radius-md)] border px-4 text-[16px] leading-6 ${
+                      dayMode === "full"
+                        ? "border-[var(--karya-brand)] bg-[var(--karya-brand-soft)] text-[var(--karya-brand)]"
+                        : "border-[var(--karya-border-default)] text-[var(--karya-text-secondary)]"
+                    }`}
                   >
-                    Full day
-                  </Button>
-                  <Button
+                    Full Day
+                    <span
+                      className={`h-4 w-4 rounded-full border ${
+                        dayMode === "full"
+                          ? "border-[var(--karya-brand)] bg-[var(--karya-brand)]"
+                          : "border-[var(--karya-border-strong)]"
+                      }`}
+                    />
+                  </button>
+                  <button
                     type="button"
-                    variant="outline"
                     aria-pressed={dayMode === "half"}
-                    className={
-                      dayMode === "half"
-                        ? "border-[var(--karya-brand)] text-[var(--karya-brand)]"
-                        : undefined
-                    }
                     onClick={() => setFullOrHalf("half")}
+                    className={`flex min-h-12 items-center justify-between rounded-[var(--karya-radius-md)] border px-4 text-[16px] leading-6 ${
+                      dayMode === "half"
+                        ? "border-[var(--karya-brand)] bg-[var(--karya-brand-soft)] text-[var(--karya-brand)]"
+                        : "border-[var(--karya-border-default)] text-[var(--karya-text-secondary)]"
+                    }`}
                   >
-                    Half day
-                  </Button>
+                    Half Day
+                    <span
+                      className={`h-4 w-4 rounded-full border ${
+                        dayMode === "half"
+                          ? "border-[var(--karya-brand)] bg-[var(--karya-brand)]"
+                          : "border-[var(--karya-border-strong)]"
+                      }`}
+                    />
+                  </button>
                 </div>
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-2">
+              <p className="karya-caption text-[var(--karya-text-primary)]">
+                Leave Dates
+              </p>
+              <div className="grid grid-cols-2 gap-2 sm:gap-4">
                 <Input
                   label="From"
                   type="date"
@@ -533,16 +652,34 @@ export default function LeavePage() {
                 </div>
               )}
 
-              <Input
-                label="Reason"
-                required
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-              />
+              <div className="flex flex-col gap-2">
+                <label
+                  htmlFor="leave_reason"
+                  className="karya-caption text-[var(--karya-text-primary)]"
+                >
+                  Reason
+                  <span
+                    className="ml-1 text-[var(--karya-danger-fg)]"
+                    aria-hidden="true"
+                  >
+                    *
+                  </span>
+                </label>
+                <textarea
+                  id="leave_reason"
+                  required
+                  minLength={3}
+                  rows={4}
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                  placeholder="Why are you taking this leave?"
+                  className="min-h-24 w-full rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-glass-1-fill)] px-4 py-3 text-[16px] leading-6 text-[var(--karya-text-primary)] placeholder:text-[var(--karya-text-muted)]"
+                />
+              </div>
 
               {contactPhone && (
                 <Input
-                  label="Contact"
+                  label="Contact Number"
                   value={contactPhone}
                   readOnly
                   helperText="From your KaryaHR employee profile."
@@ -562,7 +699,7 @@ export default function LeavePage() {
                 </Button>
               </div>
             </form>
-          </Card>
+          </div>
         )}
 
         {leaveView === "history" && (

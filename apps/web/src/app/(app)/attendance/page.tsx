@@ -4,13 +4,11 @@ import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CalendarDays,
+  ChevronDown,
   Clock,
   CloudOff,
   MapPin,
-  Percent,
   RefreshCw,
-  UserMinus,
-  Wallet,
 } from "lucide-react";
 import { apiFetch, ApiError } from "@/lib/api-client";
 import { generateId } from "@/lib/utils";
@@ -29,7 +27,7 @@ import { DataTable, type DataColumn } from "@/components/ui/data-table";
 import { Tabs } from "@/components/ui/tabs";
 import { Drawer } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
-import { KpiCard } from "@/components/ui/kpi-card";
+import { ProgressRing } from "@/components/ui/progress-ring";
 import { useToast } from "@/components/ui/toast";
 import { formatLabel } from "@/lib/format-label";
 import { PageHeader } from "@/components/ui/page-header";
@@ -95,6 +93,50 @@ function monthBounds(month: string): { start: string; end: string } {
     start: `${month}-01`,
     end: `${month}-${String(lastDay).padStart(2, "0")}`,
   };
+}
+
+const MONTH_NAMES = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+function monthTitle(month: string): string {
+  const [year, monthNum] = month.split("-").map(Number);
+  return `${MONTH_NAMES[(monthNum ?? 1) - 1]} ${year}`;
+}
+
+function dateParts(workDate: string): {
+  day: string;
+  weekday: string;
+} {
+  const date = new Date(`${workDate}T12:00:00+05:30`);
+  return {
+    day: String(date.getDate()),
+    weekday: new Intl.DateTimeFormat("en-IN", {
+      weekday: "short",
+      timeZone: "Asia/Kolkata",
+    }).format(date),
+  };
+}
+
+function statusCode(status: string): string {
+  if (status === "present") return "P";
+  if (status === "half_day") return "HD";
+  if (status === "absent") return "A";
+  if (status === "missing_punch") return "MP";
+  if (status === "holiday") return "H";
+  if (status === "wo") return "DO";
+  return status.slice(0, 2).toUpperCase();
 }
 
 function formatPunch(value: string | null, workDate?: string): string {
@@ -457,18 +499,19 @@ export default function AttendancePage() {
   const paidLeaveDays = monthLeaves
     .filter((req) => paidTypeIds.has(req.leave_type_id))
     .reduce((sum, req) => sum + Number(req.chargeable_days || 0), 0);
-  const paidDays = presentDays + paidLeaveDays;
+  const dayOffs = rows.filter((row) => row.status === "wo").length;
+  const holidays = rows.filter((row) => row.status === "holiday").length;
+  const calendarDays = Number(monthBounds(month).end.slice(-2));
+  const paidDays = presentDays + dayOffs + holidays + paidLeaveDays;
+  const isCurrentMonth = month === todayStr.slice(0, 7);
+  const [yearValue, monthValue] = month.split("-");
 
   const chartSlices = [
-    { name: "Present", value: presentDays, color: "#6ee7b7" },
-    { name: "Absent", value: absentDays, color: "#fca5a5" },
-    { name: "Leave", value: leaveDays, color: "#fcd34d" },
-    {
-      name: "Holiday / Off",
-      value: rows.filter((row) => row.status === "holiday" || row.status === "wo")
-        .length,
-      color: "#93c5fd",
-    },
+    { name: "Absents", value: absentDays, color: "#f87171" },
+    { name: "Day Offs", value: dayOffs, color: "#8b93ff" },
+    { name: "Holidays", value: holidays, color: "#fb923c" },
+    { name: "Leaves", value: leaveDays, color: "#fcd34d" },
+    { name: "Presents", value: presentDays, color: "#34d399" },
   ];
 
   const columns: DataColumn<DailyItem>[] = [
@@ -669,15 +712,105 @@ export default function AttendancePage() {
           </Card>
         )}
 
-        {scope === "self" && (
+        {scope === "self" && view === "summary" && (
           <Card>
-            <div className="max-w-xs">
-              <Input
-                label="Month"
-                type="month"
-                value={month}
-                onChange={(e) => applyMonth(e.target.value)}
-              />
+            <div className="flex items-center justify-between gap-4">
+              <label className="flex min-w-0 items-center gap-3">
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[var(--karya-radius-sm)] bg-[var(--karya-brand-soft)] text-[var(--karya-brand)]">
+                  <CalendarDays className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <span className="min-w-0">
+                  <span className="karya-caption block text-[var(--karya-text-muted)]">
+                    Showing data for
+                  </span>
+                  <span className="relative mt-1 inline-flex items-center gap-1">
+                    <span className="pointer-events-none text-[16px] leading-6 font-semibold text-[var(--karya-text-primary)]">
+                      {monthTitle(month)}
+                    </span>
+                    <ChevronDown
+                      className="pointer-events-none h-4 w-4 text-[var(--karya-text-secondary)]"
+                      aria-hidden="true"
+                    />
+                    <input
+                      type="month"
+                      aria-label="Showing data for"
+                      value={month}
+                      onChange={(e) => applyMonth(e.target.value)}
+                      className="absolute inset-0 cursor-pointer opacity-0"
+                    />
+                  </span>
+                </span>
+              </label>
+              {isCurrentMonth && (
+                <span className="karya-caption shrink-0 rounded-full bg-[var(--karya-brand-soft)] px-3 py-1 text-[var(--karya-brand)]">
+                  Current
+                </span>
+              )}
+            </div>
+          </Card>
+        )}
+
+        {scope === "self" && view === "log" && (
+          <Card>
+            <div className="grid grid-cols-3 gap-2">
+              <label className="flex min-h-12 flex-col justify-center gap-1 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-glass-1-fill)] px-2 py-1 md:min-h-10">
+                <span className="karya-caption text-[var(--karya-text-muted)]">
+                  Calendar
+                </span>
+                <select
+                  id="log-calendar"
+                  aria-label="Calendar"
+                  className="w-full bg-transparent text-[16px] leading-6 text-[var(--karya-text-primary)]"
+                  value="month"
+                  disabled
+                >
+                  <option value="month">Month</option>
+                </select>
+              </label>
+              <label className="flex min-h-12 flex-col justify-center gap-1 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-glass-1-fill)] px-2 py-1 md:min-h-10">
+                <span className="karya-caption text-[var(--karya-text-muted)]">
+                  Year
+                </span>
+                <select
+                  id="log-year"
+                  aria-label="Year"
+                  className="w-full bg-transparent text-[16px] leading-6 text-[var(--karya-text-primary)]"
+                  value={yearValue}
+                  onChange={(e) =>
+                    applyMonth(`${e.target.value}-${monthValue}`)
+                  }
+                >
+                  {[0, 1, 2].map((offset) => {
+                    const year = String(Number(todayStr.slice(0, 4)) - offset);
+                    return (
+                      <option key={year} value={year}>
+                        {year}
+                      </option>
+                    );
+                  })}
+                </select>
+              </label>
+              <label className="flex min-h-12 flex-col justify-center gap-1 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-glass-1-fill)] px-2 py-1 md:min-h-10">
+                <span className="karya-caption text-[var(--karya-text-muted)]">
+                  Month
+                </span>
+                <select
+                  id="log-month"
+                  aria-label="Month"
+                  className="w-full bg-transparent text-[16px] leading-6 text-[var(--karya-text-primary)]"
+                  value={monthValue}
+                  onChange={(e) => applyMonth(`${yearValue}-${e.target.value}`)}
+                >
+                  {MONTH_NAMES.map((name, index) => {
+                    const value = String(index + 1).padStart(2, "0");
+                    return (
+                      <option key={value} value={value}>
+                        {name.slice(0, 3)}
+                      </option>
+                    );
+                  })}
+                </select>
+              </label>
             </div>
           </Card>
         )}
@@ -735,96 +868,108 @@ export default function AttendancePage() {
 
         {view === "summary" && scope === "self" && (
           <>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-              <KpiCard
-                label="Present days"
-                value={presentDays.toFixed(1)}
-                hint={`${workingDays.length} working days`}
-                icon={<CalendarDays className="h-4 w-4" aria-hidden="true" />}
-                domain="time"
-              />
-              <KpiCard
-                label="Percent present"
-                value={`${percentPresent}%`}
-                hint="Present days ÷ working days"
-                icon={<Percent className="h-4 w-4" aria-hidden="true" />}
-                domain="time"
-              />
-              <KpiCard
-                label="Absent"
-                value={absentDays}
-                hint="Absent and missing punch"
-                icon={<UserMinus className="h-4 w-4" aria-hidden="true" />}
-                domain="time"
-              />
-              <KpiCard
-                label="Leaves"
-                value={leaveDays.toFixed(1)}
-                hint="Approved leave days this month"
-                icon={<CalendarDays className="h-4 w-4" aria-hidden="true" />}
-                domain="absence"
-              />
-              <KpiCard
-                label="Paid"
-                value={paidDays.toFixed(1)}
-                hint="Present days plus paid leave"
-                icon={<Wallet className="h-4 w-4" aria-hidden="true" />}
-                domain="time"
-              />
-            </div>
-
             <Card>
-              <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+              <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
                   <h2 className="karya-section-title text-[var(--karya-text-primary)]">
-                    Distribution
+                    Attendance Overview
                   </h2>
                   <p className="mt-2 text-[16px] leading-6 text-[var(--karya-text-secondary)]">
-                    Present, absent, leave, and holiday or weekly off for the
-                    selected month.
+                    Performance for the period
                   </p>
                 </div>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="flex flex-col gap-2">
-                    <label
-                      htmlFor="chart-kind"
-                      className="karya-caption text-[var(--karya-text-primary)]"
-                    >
-                      Chart
-                    </label>
-                    <select
-                      id="chart-kind"
-                      value={chartKind}
-                      onChange={(e) =>
-                        setChartKind(e.target.value as ChartKind)
-                      }
-                      className={selectClass}
-                    >
-                      <option value="bar">Bar</option>
-                      <option value="pie">Pie</option>
-                      <option value="donut">Donut</option>
-                    </select>
-                  </div>
-                  <div className="flex flex-col gap-2">
-                    <label
-                      htmlFor="chart-depth"
-                      className="karya-caption text-[var(--karya-text-primary)]"
-                    >
-                      Depth
-                    </label>
-                    <select
-                      id="chart-depth"
-                      value={chartDepth}
-                      onChange={(e) =>
-                        setChartDepth(e.target.value as ChartDepth)
-                      }
-                      className={selectClass}
-                    >
-                      <option value="2d">2D</option>
-                      <option value="3d">3D</option>
-                    </select>
-                  </div>
+                <span className="karya-caption rounded-full bg-[var(--karya-brand-soft)] px-3 py-1 tabular-nums text-[var(--karya-brand)]">
+                  {calendarDays.toFixed(2)} days
+                </span>
+              </div>
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-6">
+                <div>
+                  <p className="karya-caption text-[var(--karya-text-muted)]">
+                    Present
+                  </p>
+                  <p className="karya-kpi-value mt-2 text-[var(--karya-text-primary)]">
+                    {presentDays.toFixed(2)}{" "}
+                    <span className="text-[16px] leading-6 font-medium text-[var(--karya-text-secondary)]">
+                      days
+                    </span>
+                  </p>
+                  <p className="mt-2 text-[16px] leading-6 text-[var(--karya-text-secondary)]">
+                    out of {workingDays.length.toFixed(2)} working
+                  </p>
                 </div>
+                <ProgressRing value={percentPresent} label="present" />
+              </div>
+              <div className="mt-6 grid grid-cols-3 gap-2 sm:gap-3">
+                <div className="rounded-[var(--karya-radius-md)] border border-[var(--karya-danger-border)] bg-[var(--karya-danger-bg)] p-4">
+                  <p className="karya-caption text-[var(--karya-danger-fg)]">
+                    Absent
+                  </p>
+                  <p className="mt-2 text-[20px] leading-7 font-semibold tabular-nums text-[var(--karya-danger-fg)]">
+                    {absentDays.toFixed(2)}
+                  </p>
+                </div>
+                <div className="rounded-[var(--karya-radius-md)] border border-[var(--karya-warning-border)] bg-[var(--karya-warning-bg)] p-4">
+                  <p className="karya-caption text-[var(--karya-warning-fg)]">
+                    Leaves
+                  </p>
+                  <p className="mt-2 text-[20px] leading-7 font-semibold tabular-nums text-[var(--karya-warning-fg)]">
+                    {leaveDays.toFixed(2)}
+                  </p>
+                </div>
+                <div className="rounded-[var(--karya-radius-md)] border border-[var(--karya-success-border)] bg-[var(--karya-success-bg)] p-4">
+                  <p className="karya-caption text-[var(--karya-success-fg)]">
+                    Paid
+                  </p>
+                  <p className="mt-2 text-[20px] leading-7 font-semibold tabular-nums text-[var(--karya-success-fg)]">
+                    {paidDays.toFixed(2)}
+                  </p>
+                </div>
+              </div>
+            </Card>
+
+            <Card>
+              <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+                <h2 className="karya-section-title text-[var(--karya-text-primary)]">
+                  Distribution
+                </h2>
+                <div className="flex w-fit rounded-full bg-[var(--karya-bg-subtle)] p-1">
+                  {(["2d", "3d"] as ChartDepth[]).map((depth) => (
+                    <button
+                      key={depth}
+                      type="button"
+                      onClick={() => setChartDepth(depth)}
+                      className={`min-h-12 rounded-full px-4 text-[16px] leading-6 font-medium md:min-h-10 ${
+                        chartDepth === depth
+                          ? "bg-[var(--karya-brand-solid)] text-white"
+                          : "text-[var(--karya-text-secondary)]"
+                      }`}
+                    >
+                      {depth.toUpperCase()}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="mt-4 grid grid-cols-3 gap-2 rounded-[var(--karya-radius-md)] bg-[var(--karya-bg-subtle)] p-1">
+                {(
+                  [
+                    ["bar", "Bar"],
+                    ["pie", "Pie"],
+                    ["donut", "Donut"],
+                  ] as [ChartKind, string][]
+                ).map(([kind, label]) => (
+                  <button
+                    key={kind}
+                    type="button"
+                    onClick={() => setChartKind(kind)}
+                    className={`min-h-12 rounded-[var(--karya-radius-sm)] text-[16px] leading-6 font-medium md:min-h-10 ${
+                      chartKind === kind
+                        ? "bg-[var(--karya-brand-solid)] text-white"
+                        : "text-[var(--karya-text-secondary)]"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
               </div>
               <div className="mt-6">
                 <DistributionChart
@@ -834,99 +979,130 @@ export default function AttendancePage() {
                 />
               </div>
             </Card>
+
+            <Card>
+              <h2 className="karya-section-title text-[var(--karya-text-primary)]">
+                Attendance Breakup
+              </h2>
+              <ul className="mt-4 divide-y divide-[var(--karya-border-default)]">
+                {chartSlices.map((slice) => (
+                  <li
+                    key={slice.name}
+                    className="flex items-center justify-between gap-3 py-3 text-[16px] leading-6"
+                  >
+                    <span className="flex items-center gap-2 text-[var(--karya-text-secondary)]">
+                      <span
+                        className="h-3 w-3 rounded-full"
+                        style={{ background: slice.color }}
+                        aria-hidden="true"
+                      />
+                      {slice.name}
+                    </span>
+                    <span className="tabular-nums font-semibold text-[var(--karya-text-primary)]">
+                      {slice.value.toFixed(2)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
           </>
         )}
 
-        {(scope === "team" || view === "log") && (
-          <>
-            <div className="hidden md:block">
-              <DataTable
-                columns={columns}
-                rows={logRows}
-                rowKey={(r) => r.id}
-                isLoading={dailyQ.isLoading}
-                emptyTitle={
-                  scope === "team"
-                    ? "No team attendance for these filters"
-                    : "No attendance records for this month"
-                }
-                emptyDescription={
-                  scope === "team"
-                    ? "Change the date, employee, or shift filter, or wait until those employees punch."
-                    : "Punch in on Summary, or wait until daily records are computed."
-                }
-              />
-            </div>
-            <div className="space-y-3 md:hidden">
-              {dailyQ.isLoading && (
-                <Card>
-                  <p className="text-[16px] leading-6 text-[var(--karya-text-secondary)]">
-                    Loading daily log…
-                  </p>
-                </Card>
-              )}
-              {!dailyQ.isLoading && logRows.length === 0 && (
-                <Card>
-                  <p className="text-[16px] leading-6 text-[var(--karya-text-secondary)]">
-                    No attendance records for this month.
-                  </p>
-                </Card>
-              )}
-              {logRows.map((row) => (
-                <Card key={row.id}>
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="text-[16px] leading-6 font-semibold tabular-nums">
-                        {row.work_date}
-                      </p>
-                      {scope === "team" && (
-                        <p className="karya-caption text-[var(--karya-text-secondary)]">
-                          {row.employee_name}
-                        </p>
-                      )}
-                    </div>
-                    <StatusBadge tone={attTone[row.status] ?? "neutral"}>
-                      {formatLabel(row.status)}
-                    </StatusBadge>
+        {scope === "team" && (
+          <DataTable
+            columns={columns}
+            rows={logRows}
+            rowKey={(r) => r.id}
+            isLoading={dailyQ.isLoading}
+            emptyTitle="No team attendance for these filters"
+            emptyDescription="Change the date, employee, or shift filter, or wait until those employees punch."
+          />
+        )}
+
+        {scope === "self" && view === "log" && (
+          <div className="space-y-3">
+            {dailyQ.isLoading && (
+              <Card>
+                <p className="text-[16px] leading-6 text-[var(--karya-text-secondary)]">
+                  Loading daily log…
+                </p>
+              </Card>
+            )}
+            {!dailyQ.isLoading && logRows.length === 0 && (
+              <Card>
+                <p className="text-[16px] leading-6 text-[var(--karya-text-secondary)]">
+                  No attendance records for this month.
+                </p>
+              </Card>
+            )}
+            {logRows.map((row) => {
+              const parts = dateParts(row.work_date);
+              const timeIn = row.first_in_utc
+                ? formatPunch(row.first_in_utc)
+                : "N/A";
+              const timeOut = row.last_out_utc
+                ? formatPunch(row.last_out_utc, row.work_date)
+                : "N/A";
+              return (
+                <article
+                  key={row.id}
+                  className="karya-glass-1 flex overflow-hidden rounded-[var(--karya-radius-md)]"
+                >
+                  <div className="flex w-20 shrink-0 flex-col items-center justify-center bg-[var(--karya-brand-solid)] px-2 py-4 text-white sm:w-24">
+                    <p className="karya-kpi-value">{parts.day}</p>
+                    <p className="karya-caption">{parts.weekday}</p>
+                    <p className="karya-caption tabular-nums">
+                      {row.work_date.slice(5, 7)}/{row.work_date.slice(0, 4)}
+                    </p>
                   </div>
-                  <dl className="mt-4 grid grid-cols-2 gap-3 text-[16px] leading-6">
-                    <div>
-                      <dt className="karya-caption text-[var(--karya-text-muted)]">
-                        Time in
-                      </dt>
-                      <dd className="tabular-nums">
-                        {formatPunch(row.first_in_utc)}
-                      </dd>
+                  <div className="min-w-0 flex-1 space-y-3 p-3 sm:p-4">
+                    <div className="grid grid-cols-2 gap-2 text-[16px] leading-6">
+                      <p className="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
+                        <span className="text-[var(--karya-text-secondary)]">
+                          Time In:
+                        </span>
+                        <span className="w-fit rounded-full bg-[var(--karya-info-bg)] px-2 py-1 tabular-nums text-[var(--karya-info-fg)]">
+                          {timeIn}
+                        </span>
+                      </p>
+                      <p className="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
+                        <span className="text-[var(--karya-text-secondary)]">
+                          Time Out:
+                        </span>
+                        <span className="w-fit rounded-full bg-[var(--karya-danger-bg)] px-2 py-1 tabular-nums text-[var(--karya-danger-fg)]">
+                          {timeOut}
+                        </span>
+                      </p>
                     </div>
-                    <div>
-                      <dt className="karya-caption text-[var(--karya-text-muted)]">
-                        Time out
-                      </dt>
-                      <dd className="tabular-nums">
-                        {formatPunch(row.last_out_utc, row.work_date)}
-                      </dd>
+                    <div className="flex items-start justify-between gap-3 text-[16px] leading-6">
+                      <p className="min-w-0 text-[var(--karya-text-secondary)]">
+                        Shift:{" "}
+                        <span className="text-[var(--karya-text-primary)]">
+                          {row.shift_name ??
+                            (row.is_night_shift ? "Night" : "Day")}
+                        </span>
+                      </p>
+                      <p className="flex shrink-0 items-center gap-2 text-[var(--karya-text-secondary)]">
+                        Status:
+                        <span
+                          className="inline-flex h-8 min-w-8 items-center justify-center rounded-full border border-[var(--karya-border-strong)] px-2 karya-caption text-[var(--karya-text-primary)]"
+                          title={formatLabel(row.status)}
+                        >
+                          {statusCode(row.status)}
+                        </span>
+                      </p>
                     </div>
-                    <div>
-                      <dt className="karya-caption text-[var(--karya-text-muted)]">
-                        Shift
-                      </dt>
-                      <dd>
-                        {row.shift_name ?? (row.is_night_shift ? "Night" : "Day")}
-                      </dd>
-                    </div>
-                    {showSource && (
-                      <div>
-                        <dt className="karya-caption text-[var(--karya-text-muted)]">
-                          Source
-                        </dt>
-                        <dd>{formatLabel(row.source)}</dd>
-                      </div>
-                    )}
-                  </dl>
-                </Card>
-              ))}
-            </div>
-          </>
+                    <p className="text-[16px] leading-6 text-[var(--karya-text-secondary)]">
+                      Source:{" "}
+                      <span className="text-[var(--karya-text-primary)]">
+                        {row.source ? formatLabel(row.source) : "NA"}
+                      </span>
+                    </p>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
         )}
       </div>
 

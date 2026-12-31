@@ -5,6 +5,7 @@ import {
   Bar,
   BarChart,
   Cell,
+  LabelList,
   Pie,
   PieChart,
   ResponsiveContainer,
@@ -39,8 +40,8 @@ export function DistributionChart({
   kind: ChartKind;
   depth: ChartDepth;
 }) {
-  const data = slices.filter((slice) => slice.value > 0);
-  const total = data.reduce((sum, slice) => sum + slice.value, 0);
+  const pieData = slices.filter((slice) => slice.value > 0);
+  const total = slices.reduce((sum, slice) => sum + slice.value, 0);
 
   if (total === 0) {
     return (
@@ -63,31 +64,47 @@ export function DistributionChart({
       <div className="h-64 w-full" style={tilt}>
         <ResponsiveContainer width="100%" height="100%">
           {kind === "bar" ? (
-            <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 8 }}>
+            <BarChart
+              data={slices}
+              margin={{ top: 24, right: 8, left: 0, bottom: 8 }}
+            >
               <XAxis
                 dataKey="name"
+                interval={0}
+                angle={-30}
+                textAnchor="end"
+                height={56}
                 tick={{ fill: "var(--karya-text-secondary)", fontSize: 12 }}
                 axisLine={{ stroke: "var(--karya-border-default)" }}
                 tickLine={false}
               />
               <YAxis
-                allowDecimals={false}
+                allowDecimals
                 tick={{ fill: "var(--karya-text-secondary)", fontSize: 12 }}
                 axisLine={false}
                 tickLine={false}
               />
               <Tooltip contentStyle={tooltipStyle} />
-              <Bar dataKey="value" radius={depth === "3d" ? [4, 4, 0, 0] : [8, 8, 0, 0]}>
-                {data.map((slice) => (
+              <Bar
+                dataKey="value"
+                radius={depth === "3d" ? [4, 4, 0, 0] : [8, 8, 0, 0]}
+              >
+                {slices.map((slice) => (
                   <Cell key={slice.name} fill={slice.color} />
                 ))}
+                <LabelList
+                  dataKey="value"
+                  position="top"
+                  fill="var(--karya-text-primary)"
+                  fontSize={12}
+                />
               </Bar>
             </BarChart>
           ) : (
             <PieChart>
               <Tooltip contentStyle={tooltipStyle} />
               <Pie
-                data={data}
+                data={pieData}
                 dataKey="value"
                 nameKey="name"
                 innerRadius={kind === "donut" ? 56 : 0}
@@ -96,7 +113,7 @@ export function DistributionChart({
                 stroke="var(--karya-bg-canvas)"
                 strokeWidth={2}
               >
-                {data.map((slice) => (
+                {pieData.map((slice) => (
                   <Cell key={slice.name} fill={slice.color} />
                 ))}
               </Pie>
@@ -105,7 +122,7 @@ export function DistributionChart({
         </ResponsiveContainer>
       </div>
       <ul className="flex flex-wrap gap-3">
-        {data.map((slice) => (
+        {slices.map((slice) => (
           <li
             key={slice.name}
             className="flex items-center gap-2 text-[16px] leading-6 text-[var(--karya-text-secondary)]"
