@@ -20,6 +20,15 @@ class SensitiveInput(BaseModel):
     bank_name: str | None = Field(default=None, max_length=150)
 
 
+class ContactNomineeInput(BaseModel):
+    id: uuid.UUID | None = None
+    record_type: Literal["emergency", "dependent", "nominee"]
+    name: str = Field(min_length=1, max_length=150)
+    relation: str = Field(min_length=1, max_length=64)
+    phone: str | None = Field(default=None, max_length=32)
+    nomination_pct: Decimal | None = Field(default=None, ge=0, le=100)
+
+
 class EmployeeCreateRequest(BaseModel):
     legal_entity_id: uuid.UUID | None = None
     branch_id: uuid.UUID
@@ -80,6 +89,24 @@ class EmployeeUpdateRequest(BaseModel):
     custom_fields: dict[str, Any] | None = None
     shift_id: uuid.UUID | None = None
     shift_effective_from: date | None = None
+    work_email: EmailStr | None = None
+    dob: date | None = None
+    gender: str | None = Field(default=None, max_length=32)
+    employment_type: Literal["full_time", "part_time", "contract", "intern", "consultant"] | None = None
+    status: Literal["probation", "active", "notice", "exited"] | None = None
+    doj: date | None = None
+    probation_end_date: date | None = None
+    legal_entity_id: uuid.UUID | None = None
+    branch_id: uuid.UUID | None = None
+    dept_id: uuid.UUID | None = None
+    designation_id: uuid.UUID | None = None
+    grade_id: uuid.UUID | None = None
+    cost_center_id: uuid.UUID | None = None
+    pay_group_id: uuid.UUID | None = None
+    sensitive: SensitiveInput | None = None
+    contacts: list[ContactNomineeInput] | None = None
+    job_effective_from: date | None = None
+    job_change_reason: Literal["promotion", "transfer", "restructure", "pay_group_change"] | None = None
 
 
 class JobChangeRequest(BaseModel):
@@ -150,6 +177,15 @@ class DocumentItem(BaseModel):
     expiry_date: date | None
 
 
+class ContactNomineeItem(BaseModel):
+    id: uuid.UUID
+    record_type: str
+    name: str
+    relation: str
+    phone: str | None
+    nomination_pct: Decimal | None
+
+
 class EmployeeListItem(BaseModel):
     id: uuid.UUID
     emp_code: str
@@ -203,6 +239,7 @@ class EmployeeDetailResponse(BaseModel):
     contract_end_date: date | None
     custom_fields: dict[str, Any]
     sensitive_data: SensitiveOutput | None = None
+    contacts: list[ContactNomineeItem] = Field(default_factory=list)
     membership_id: uuid.UUID | None = None
     assigned_roles: list[str] = Field(default_factory=list)
     job_history: list[JobHistoryItem] = []
