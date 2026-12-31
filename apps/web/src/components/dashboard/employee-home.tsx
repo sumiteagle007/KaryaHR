@@ -55,7 +55,12 @@ function greetingForHour(hour: number): string {
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
-  return parts.slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join("") || "KH";
+  return (
+    parts
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() ?? "")
+      .join("") || "KH"
+  );
 }
 
 function formatPunchTime(value: string | null, workDate?: string): string {
@@ -105,10 +110,15 @@ export function EmployeeHome() {
 
   const breakMut = useMutation({
     mutationFn: () =>
-      apiFetch(breaksQ.data?.active_break ? "/attendance/breaks/end" : "/attendance/breaks/start", {
-        method: "POST",
-        token,
-      }),
+      apiFetch(
+        breaksQ.data?.active_break
+          ? "/attendance/breaks/end"
+          : "/attendance/breaks/start",
+        {
+          method: "POST",
+          token,
+        },
+      ),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["breaks"] });
       pushToast({
@@ -131,8 +141,11 @@ export function EmployeeHome() {
       let lng: string | undefined;
       if ("geolocation" in navigator) {
         try {
-          const pos = await new Promise<GeolocationPosition>((resolve, reject) =>
-            navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 5000 })
+          const pos = await new Promise<GeolocationPosition>(
+            (resolve, reject) =>
+              navigator.geolocation.getCurrentPosition(resolve, reject, {
+                timeout: 5000,
+              }),
           );
           lat = pos.coords.latitude.toFixed(6);
           lng = pos.coords.longitude.toFixed(6);
@@ -168,21 +181,62 @@ export function EmployeeHome() {
   });
 
   const hour = Number(
-    new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: "Asia/Kolkata" }).format(
-      new Date()
-    )
+    new Intl.DateTimeFormat("en-GB", {
+      hour: "numeric",
+      hourCycle: "h23",
+      timeZone: "Asia/Kolkata",
+    }).format(new Date()),
   );
   const today = todayQ.data;
   const nextPunch = today?.next_punch_type ?? "in";
-  const role = me?.role_codes.find((code) => code !== "employee") ?? me?.role_codes[0];
+  const role =
+    me?.role_codes.find((code) => code !== "employee") ?? me?.role_codes[0];
 
   const quickAccess = [
-    { href: "/attendance", label: "Attendance", icon: FingerprintSimple, show: permSet.has("attendance.view"), domain: "time" as const },
-    { href: "/breaks", label: "Breaks", icon: Coffee, show: permSet.has("attendance.view"), domain: "absence" as const },
-    { href: "/leave?apply=1", label: "Apply Leave", icon: CalendarX, show: permSet.has("leave.view"), domain: "absence" as const },
-    { href: "/od", label: "On Duty", icon: MapPinLine, show: permSet.has("attendance.view"), domain: "time" as const },
-    { href: "/inbox", label: "Task Inbox", icon: Tray, show: permSet.has("leave.approve") || permSet.has("attendance.approve"), domain: "core" as const },
-    { href: "/employees", label: "Employees", icon: UsersThree, show: permSet.has("emp.view") && Boolean(me?.role_codes.some((code) => code !== "employee")), domain: "core" as const },
+    {
+      href: "/attendance",
+      label: "Attendance",
+      icon: FingerprintSimple,
+      show: permSet.has("attendance.view"),
+      domain: "time" as const,
+    },
+    {
+      href: "/breaks",
+      label: "Breaks",
+      icon: Coffee,
+      show: permSet.has("attendance.view"),
+      domain: "absence" as const,
+    },
+    {
+      href: "/leave?apply=1",
+      label: "Apply Leave",
+      icon: CalendarX,
+      show: permSet.has("leave.view"),
+      domain: "absence" as const,
+    },
+    {
+      href: "/od",
+      label: "On Duty",
+      icon: MapPinLine,
+      show: permSet.has("attendance.view"),
+      domain: "time" as const,
+    },
+    {
+      href: "/inbox",
+      label: "Task Inbox",
+      icon: Tray,
+      show: permSet.has("leave.approve") || permSet.has("attendance.approve"),
+      domain: "core" as const,
+    },
+    {
+      href: "/employees",
+      label: "Employees",
+      icon: UsersThree,
+      show:
+        permSet.has("emp.view") &&
+        Boolean(me?.role_codes.some((code) => code !== "employee")),
+      domain: "core" as const,
+    },
   ]
     .filter((item) => item.show)
     .slice(0, 8);
@@ -190,14 +244,16 @@ export function EmployeeHome() {
   return (
     <div className="space-y-4 md:space-y-6">
       <div className="flex flex-wrap items-center gap-3">
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[var(--karya-brand)] text-[15px] font-semibold text-white">
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[var(--karya-brand-solid)] text-[16px] leading-6 font-semibold text-white">
           {initials(me?.full_name ?? "")}
         </div>
         <div className="min-w-0 flex-1">
           <h1 className="karya-page-title break-words">
             {greetingForHour(hour)}, {me?.full_name}
           </h1>
-          <p className="mt-0.5 text-[14px] text-[var(--karya-text-secondary)]">{me?.tenant_name}</p>
+          <p className="mt-1 text-[16px] leading-6 text-[var(--karya-text-secondary)]">
+            {me?.tenant_name}
+          </p>
         </div>
         {role && <StatusBadge tone="info">{formatLabel(role)}</StatusBadge>}
         {me && me.role_codes.length > 1 && (
@@ -205,36 +261,52 @@ export function EmployeeHome() {
         )}
       </div>
 
-      <section className="rounded-xl border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] p-4 shadow-xs md:p-5">
+      <section className="karya-glass-1 rounded-[var(--karya-radius-md)] p-4 md:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="karya-section-title">Today’s attendance</h2>
-            <p className="mt-1 text-[13px] text-[var(--karya-text-secondary)]">
+            <p className="mt-2 text-[16px] leading-6 text-[var(--karya-text-secondary)]">
               {linked
                 ? `${today?.shift_name ?? "No shift assigned"} · ${formatLabel(today?.status ?? "not_punched")}`
                 : "Punch and break controls appear after this login is linked to an employee profile."}
             </p>
           </div>
           {linked && today && (
-            <StatusBadge tone={today.last_punch_type === "in" ? "success" : "neutral"}>
-              {today.last_punch_type === "in" ? "Working" : formatLabel(today.status)}
+            <StatusBadge
+              tone={today.last_punch_type === "in" ? "success" : "neutral"}
+            >
+              {today.last_punch_type === "in"
+                ? "Working"
+                : formatLabel(today.status)}
             </StatusBadge>
           )}
         </div>
 
         {linked && permSet.has("attendance.view") ? (
           <div className="mt-4 grid gap-4 md:grid-cols-[1fr_auto] md:items-center">
-            <div className="grid grid-cols-2 gap-3 text-[13px]">
+            <div className="grid grid-cols-2 gap-3 text-[16px] leading-6">
               <p>
-                <span className="text-[var(--karya-text-muted)]">Punch in</span>
+                <span className="karya-caption text-[var(--karya-text-muted)]">
+                  Punch in
+                </span>
                 <span className="mt-1 block font-semibold tabular-nums">
-                  {formatPunchTime(today?.first_in_utc ?? null, today?.work_date)}
+                  {formatPunchTime(
+                    today?.first_in_utc ?? null,
+                    today?.work_date,
+                  )}
                 </span>
               </p>
               <p>
-                <span className="text-[var(--karya-text-muted)]">Punch out</span>
+                <span className="karya-caption text-[var(--karya-text-muted)]">
+                  Punch out
+                </span>
                 <span className="mt-1 block font-semibold tabular-nums">
-                  {formatPunchTime(today?.last_punch_type === "out" ? today.last_out_utc : null, today?.work_date)}
+                  {formatPunchTime(
+                    today?.last_punch_type === "out"
+                      ? today.last_out_utc
+                      : null,
+                    today?.work_date,
+                  )}
                 </span>
               </p>
             </div>
@@ -260,15 +332,18 @@ export function EmployeeHome() {
         ) : null}
 
         {linked && breaksQ.data && (
-          <p className="mt-3 text-[13px] text-[var(--karya-text-secondary)]">
-            {breaksQ.data.break_count} break{breaksQ.data.break_count === 1 ? "" : "s"} ·{" "}
+          <p className="mt-3 text-[16px] leading-6 text-[var(--karya-text-secondary)]">
+            {breaksQ.data.break_count} break
+            {breaksQ.data.break_count === 1 ? "" : "s"} ·{" "}
             {formatDuration(breaksQ.data.total_seconds)} total
             {breaksQ.data.active_break ? " · break in progress" : ""}
           </p>
         )}
         {todayQ.isError && (
-          <p className="mt-2 text-[12px] text-[var(--karya-danger-fg)]">
-            {todayQ.error instanceof ApiError ? todayQ.error.message : "Could not load today's attendance."}
+          <p className="karya-caption mt-2 text-[var(--karya-danger-fg)]">
+            {todayQ.error instanceof ApiError
+              ? todayQ.error.message
+              : "Could not load today's attendance."}
           </p>
         )}
       </section>
@@ -283,12 +358,14 @@ export function EmployeeHome() {
                 <Link
                   key={item.href}
                   href={item.href}
-                  className="flex min-h-[72px] items-center gap-3 rounded-xl border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 py-3 shadow-xs hover:border-[var(--karya-brand)]"
+                  className="karya-glass-1 flex min-h-16 items-center gap-3 rounded-[var(--karya-radius-md)] px-3 py-3 hover:border-[var(--karya-brand)]"
                 >
                   <IconBadge domain={item.domain} size="nav">
-                    <Icon size={18} weight="duotone" aria-hidden="true" />
+                    <Icon size={16} weight="regular" aria-hidden="true" />
                   </IconBadge>
-                  <span className="text-[13px] font-medium">{item.label}</span>
+                  <span className="text-[16px] leading-6 font-medium">
+                    {item.label}
+                  </span>
                 </Link>
               );
             })}

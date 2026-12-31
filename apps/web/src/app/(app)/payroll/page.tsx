@@ -156,7 +156,8 @@ function formatInr(val: string | number | undefined): string {
   }).format(num);
 }
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
+const API_BASE =
+  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
 
 export default function PayrollPage() {
   const { token, me } = useAuth();
@@ -165,7 +166,8 @@ export default function PayrollPage() {
 
   const permSet = React.useMemo(() => new Set(me?.permissions ?? []), [me]);
   const flagSet = React.useMemo(() => new Set(me?.sensitive_flags ?? []), [me]);
-  const canManagePayroll = permSet.has("payroll.run.view") && flagSet.has("payroll.run.view");
+  const canManagePayroll =
+    permSet.has("payroll.run.view") && flagSet.has("payroll.run.view");
   const canCreateRun = permSet.has("payroll.run.create");
   const canEditRun = permSet.has("payroll.run.edit");
   const canApproveRun = permSet.has("payroll.run.approve");
@@ -173,7 +175,7 @@ export default function PayrollPage() {
   const canExportRun = permSet.has("payroll.run.export");
 
   const [topMode, setTopMode] = React.useState<"admin" | "ess">(
-    canManagePayroll ? "admin" : "ess"
+    canManagePayroll ? "admin" : "ess",
   );
   React.useEffect(() => {
     if (!canManagePayroll) setTopMode("ess");
@@ -185,7 +187,9 @@ export default function PayrollPage() {
   const [payMonth, setPayMonth] = React.useState("12");
   const [isDryRunMode, setIsDryRunMode] = React.useState(false);
   const [selectedRunId, setSelectedRunId] = React.useState<string>("");
-  const [activeItem, setActiveItem] = React.useState<PayrollMemberRow | null>(null);
+  const [activeItem, setActiveItem] = React.useState<PayrollMemberRow | null>(
+    null,
+  );
 
   // Stage-1 Owner MFA Unlock Drawer
   const [unlockOpen, setUnlockOpen] = React.useState(false);
@@ -195,7 +199,8 @@ export default function PayrollPage() {
 
   // ESS state
   const [showEssAmounts, setShowEssAmounts] = React.useState(false);
-  const [pdfPromptItem, setPdfPromptItem] = React.useState<PayrollMemberRow | null>(null);
+  const [pdfPromptItem, setPdfPromptItem] =
+    React.useState<PayrollMemberRow | null>(null);
   const [pdfPassword, setPdfPassword] = React.useState("");
   const [essRegime, setEssRegime] = React.useState<"new" | "old">("new");
   const [sec80C, setSec80C] = React.useState("0");
@@ -228,39 +233,50 @@ export default function PayrollPage() {
 
   const activeRun = React.useMemo(
     () => runsQ.data?.find((r) => r.id === selectedRunId) ?? null,
-    [runsQ.data, selectedRunId]
+    [runsQ.data, selectedRunId],
   );
 
   const runItemsQ = useQuery({
     queryKey: ["payroll", "items", selectedRunId],
     enabled: Boolean(token && canManagePayroll && selectedRunId),
-    queryFn: () => apiFetch<PayrollMemberRow[]>(`/payroll/runs/${selectedRunId}/items`, { token }),
+    queryFn: () =>
+      apiFetch<PayrollMemberRow[]>(`/payroll/runs/${selectedRunId}/items`, {
+        token,
+      }),
   });
 
   const reconQ = useQuery({
     queryKey: ["payroll", "reconciliation", selectedRunId],
     enabled: Boolean(token && canManagePayroll && selectedRunId),
     queryFn: () =>
-      apiFetch<ReconciliationData>(`/payroll/runs/${selectedRunId}/reconciliation`, { token }),
+      apiFetch<ReconciliationData>(
+        `/payroll/runs/${selectedRunId}/reconciliation`,
+        { token },
+      ),
   });
 
   const rulesQ = useQuery({
     queryKey: ["payroll", "statutory-rules", me?.tenant_id],
     enabled: Boolean(token && canManagePayroll && wizardStep === "inputs"),
-    queryFn: () => apiFetch<StatutoryRule[]>("/payroll/statutory-rules", { token }),
+    queryFn: () =>
+      apiFetch<StatutoryRule[]>("/payroll/statutory-rules", { token }),
   });
 
   const essPayslipsQ = useQuery({
     queryKey: ["payroll", "my-payslips", me?.tenant_id],
     enabled: Boolean(token && topMode === "ess"),
-    queryFn: () => apiFetch<PayrollMemberRow[]>("/payroll/my/payslips", { token }),
+    queryFn: () =>
+      apiFetch<PayrollMemberRow[]>("/payroll/my/payslips", { token }),
   });
 
   const essTaxQ = useQuery({
     queryKey: ["payroll", "my-tax", me?.tenant_id],
     enabled: Boolean(token && topMode === "ess"),
     queryFn: () =>
-      apiFetch<TaxDeclarationData>("/payroll/my/tax-declaration?financial_year=2026-27", { token }),
+      apiFetch<TaxDeclarationData>(
+        "/payroll/my/tax-declaration?financial_year=2026-27",
+        { token },
+      ),
   });
 
   React.useEffect(() => {
@@ -279,13 +295,21 @@ export default function PayrollPage() {
         token,
       }),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["payroll", "statutory-rules"] });
-      pushToast({ tone: "success", title: "India statutory rule packs seeded." });
+      void queryClient.invalidateQueries({
+        queryKey: ["payroll", "statutory-rules"],
+      });
+      pushToast({
+        tone: "success",
+        title: "India statutory rule packs seeded.",
+      });
     },
     onError: (err: unknown) => {
       pushToast({
         tone: "danger",
-        title: err instanceof ApiError ? err.message : "Failed to seed statutory rules.",
+        title:
+          err instanceof ApiError
+            ? err.message
+            : "Failed to seed statutory rules.",
       });
     },
   });
@@ -319,7 +343,8 @@ export default function PayrollPage() {
     onError: (err: unknown) => {
       pushToast({
         tone: "danger",
-        title: err instanceof Error ? err.message : "Payroll computation failed.",
+        title:
+          err instanceof Error ? err.message : "Payroll computation failed.",
       });
     },
   });
@@ -331,7 +356,9 @@ export default function PayrollPage() {
         token,
         body: JSON.stringify({
           on_hold: params.onHold,
-          reason: params.onHold ? "Held by Payroll Admin prior to NEFT export" : null,
+          reason: params.onHold
+            ? "Held by Payroll Admin prior to NEFT export"
+            : null,
         }),
       }),
     onSuccess: () => {
@@ -341,7 +368,10 @@ export default function PayrollPage() {
     onError: (err: unknown) => {
       pushToast({
         tone: "danger",
-        title: err instanceof ApiError ? err.message : "Unable to update hold status.",
+        title:
+          err instanceof ApiError
+            ? err.message
+            : "Unable to update hold status.",
       });
     },
   });
@@ -376,19 +406,28 @@ export default function PayrollPage() {
       apiFetch<PayrollRunItem>(`/payroll/runs/${selectedRunId}/unlock-stage1`, {
         method: "POST",
         token,
-        body: JSON.stringify({ mfa_code: mfaCode, unlock_reason: unlockReason }),
+        body: JSON.stringify({
+          mfa_code: mfaCode,
+          unlock_reason: unlockReason,
+        }),
       }),
     onSuccess: () => {
       setUnlockOpen(false);
       setMfaCode("");
       setUnlockReason("");
       void queryClient.invalidateQueries({ queryKey: ["payroll"] });
-      pushToast({ tone: "warning", title: "Stage 1 unlocked & logged to immutable Audit Trail." });
+      pushToast({
+        tone: "warning",
+        title: "Stage 1 unlocked & logged to immutable Audit Trail.",
+      });
     },
     onError: (err: unknown) => {
       pushToast({
         tone: "danger",
-        title: err instanceof ApiError ? err.message : "MFA / Owner verification failed.",
+        title:
+          err instanceof ApiError
+            ? err.message
+            : "MFA / Owner verification failed.",
       });
     },
   });
@@ -412,12 +451,18 @@ export default function PayrollPage() {
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["payroll", "my-tax"] });
-      pushToast({ tone: "success", title: "Tax declaration & TDS projection updated." });
+      pushToast({
+        tone: "success",
+        title: "Tax declaration & TDS projection updated.",
+      });
     },
     onError: (err: unknown) => {
       pushToast({
         tone: "danger",
-        title: err instanceof ApiError ? err.message : "Unable to update tax declaration.",
+        title:
+          err instanceof ApiError
+            ? err.message
+            : "Unable to update tax declaration.",
       });
     },
   });
@@ -447,7 +492,10 @@ export default function PayrollPage() {
     URL.revokeObjectURL(url);
   }
 
-  async function handleDownloadPayslipPdf(item: PayrollMemberRow, password: string | null) {
+  async function handleDownloadPayslipPdf(
+    item: PayrollMemberRow,
+    password: string | null,
+  ) {
     if (!token) return;
     const res = await fetch(`${API_BASE}/payroll/my/payslips/${item.id}/pdf`, {
       method: "POST",
@@ -485,7 +533,11 @@ export default function PayrollPage() {
       header: "Emp ID",
       sortable: true,
       sortValue: (r) => r.emp_code,
-      render: (r) => <span className="font-mono text-[12px] font-medium">{r.emp_code}</span>,
+      render: (r) => (
+        <span className="font-mono karya-caption font-medium">
+          {r.emp_code}
+        </span>
+      ),
     },
     {
       key: "emp_name",
@@ -494,8 +546,10 @@ export default function PayrollPage() {
       sortValue: (r) => r.emp_name,
       render: (r) => (
         <div>
-          <div className="font-medium text-[var(--karya-text-primary)]">{r.emp_name}</div>
-          <div className="text-[11px] text-[var(--karya-text-muted)]">
+          <div className="font-medium text-[var(--karya-text-primary)]">
+            {r.emp_name}
+          </div>
+          <div className="karya-caption text-[var(--karya-text-muted)]">
             {r.segment_start_date} → {r.segment_end_date}
           </div>
         </div>
@@ -506,8 +560,9 @@ export default function PayrollPage() {
       header: "Paid / LOP",
       align: "right",
       render: (r) => (
-        <span className="tabular-nums text-[13px]">
-          {r.paid_days} / <span className="text-[var(--karya-text-muted)]">{r.lop_days}</span>
+        <span className="tabular-nums text-[16px] leading-6">
+          {r.paid_days} /{" "}
+          <span className="text-[var(--karya-text-muted)]">{r.lop_days}</span>
         </span>
       ),
     },
@@ -517,7 +572,11 @@ export default function PayrollPage() {
       align: "right",
       sortable: true,
       sortValue: (r) => Number(r.gross_pay),
-      render: (r) => <span className="tabular-nums font-medium">{formatInr(r.gross_pay)}</span>,
+      render: (r) => (
+        <span className="tabular-nums font-medium">
+          {formatInr(r.gross_pay)}
+        </span>
+      ),
     },
     {
       key: "total_deductions",
@@ -545,7 +604,10 @@ export default function PayrollPage() {
       key: "payout_status",
       header: "Payout",
       render: (r) => (
-        <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+        <div
+          className="flex items-center gap-2"
+          onClick={(e) => e.stopPropagation()}
+        >
           <StatusBadge tone={statusTone[r.payout_status] ?? "neutral"}>
             {formatLabel(r.payout_status)}
           </StatusBadge>
@@ -588,7 +650,7 @@ export default function PayrollPage() {
               <button
                 type="button"
                 onClick={() => setTopMode("admin")}
-                className={`rounded-[var(--karya-radius-sm)] px-3 py-1.5 text-[12px] font-medium ${
+                className={`rounded-[var(--karya-radius-sm)] px-3 py-2 karya-caption font-medium ${
                   topMode === "admin"
                     ? "bg-[var(--karya-brand)] text-white"
                     : "text-[var(--karya-text-secondary)]"
@@ -599,7 +661,7 @@ export default function PayrollPage() {
               <button
                 type="button"
                 onClick={() => setTopMode("ess")}
-                className={`rounded-[var(--karya-radius-sm)] px-3 py-1.5 text-[12px] font-medium ${
+                className={`rounded-[var(--karya-radius-sm)] px-3 py-2 karya-caption font-medium ${
                   topMode === "ess"
                     ? "bg-[var(--karya-brand)] text-white"
                     : "text-[var(--karya-text-secondary)]"
@@ -616,13 +678,14 @@ export default function PayrollPage() {
             {activeRun?.is_dry_run && (
               <div
                 role="status"
-                className="flex items-center justify-between rounded-[var(--karya-radius-md)] border border-amber-300 bg-amber-50 px-4 py-3 text-[13px] text-amber-950"
+                className="flex items-center justify-between rounded-[var(--karya-radius-md)] border border-[var(--karya-warning-border)] bg-[var(--karya-warning-bg)] px-4 py-3 text-[16px] leading-6 text-[var(--karya-warning-fg)]"
               >
-                <div className="flex items-center gap-2.5 font-medium">
+                <div className="flex items-center gap-3 font-medium">
                   <FlaskConical className="h-4 w-4 shrink-0 text-amber-700" />
                   <span>
-                    SANDBOX DRY-RUN MODE — Watermarked preview only. Bank NEFT exports, statutory locks,
-                    loan deductions, and employee emails are strictly disabled.
+                    SANDBOX DRY-RUN MODE — Watermarked preview only. Bank NEFT
+                    exports, statutory locks, loan deductions, and employee
+                    emails are strictly disabled.
                   </span>
                 </div>
               </div>
@@ -630,14 +693,14 @@ export default function PayrollPage() {
 
             <Card className="p-4">
               <div className="grid grid-cols-1 gap-3 md:grid-cols-5 md:items-end">
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-[13px] font-medium text-[var(--karya-text-primary)]">
+                <div className="flex flex-col gap-2">
+                  <label className="text-[16px] leading-6 font-medium text-[var(--karya-text-primary)]">
                     Pay Group
                   </label>
                   <select
                     value={selectedGroupId}
                     onChange={(e) => setSelectedGroupId(e.target.value)}
-                    className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[14px]"
+                    className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[16px] leading-6"
                   >
                     {(payGroupsQ.data ?? []).map((pg) => (
                       <option key={pg.id} value={pg.id}>
@@ -662,21 +725,23 @@ export default function PayrollPage() {
                   onChange={(e) => setPayMonth(e.target.value)}
                 />
 
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-[13px] font-medium text-[var(--karya-text-primary)]">
+                <div className="flex flex-col gap-2">
+                  <label className="text-[16px] leading-6 font-medium text-[var(--karya-text-primary)]">
                     Execution Mode
                   </label>
                   <button
                     type="button"
                     onClick={() => setIsDryRunMode((v) => !v)}
-                    className={`flex h-10 items-center justify-center gap-2 rounded-[var(--karya-radius-sm)] border px-3 text-[13px] font-medium ${
+                    className={`flex h-10 items-center justify-center gap-2 rounded-[var(--karya-radius-sm)] border px-3 text-[16px] leading-6 font-medium ${
                       isDryRunMode
-                        ? "border-amber-400 bg-amber-50 text-amber-900"
+                        ? "border-[var(--karya-warning-border)] bg-[var(--karya-warning-bg)] text-[var(--karya-warning-fg)]"
                         : "border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] text-[var(--karya-text-primary)]"
                     }`}
                   >
                     <FlaskConical className="h-4 w-4" />
-                    <span>{isDryRunMode ? "Sandbox Dry-Run" : "Live Payroll Run"}</span>
+                    <span>
+                      {isDryRunMode ? "Sandbox Dry-Run" : "Live Payroll Run"}
+                    </span>
                   </button>
                 </div>
 
@@ -687,14 +752,18 @@ export default function PayrollPage() {
                     className="h-10"
                   >
                     <Play className="h-4 w-4" />
-                    <span>{isDryRunMode ? "Run Sandbox Preview" : "Compute / Recompute"}</span>
+                    <span>
+                      {isDryRunMode
+                        ? "Run Sandbox Preview"
+                        : "Compute / Recompute"}
+                    </span>
                   </Button>
                 )}
               </div>
 
               {(runsQ.data ?? []).length > 0 && (
                 <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[var(--karya-border-default)] pt-3">
-                  <span className="text-[12px] font-medium text-[var(--karya-text-secondary)]">
+                  <span className="karya-caption font-medium text-[var(--karya-text-secondary)]">
                     Recent Runs:
                   </span>
                   {(runsQ.data ?? []).slice(0, 6).map((r) => (
@@ -702,7 +771,7 @@ export default function PayrollPage() {
                       key={r.id}
                       type="button"
                       onClick={() => setSelectedRunId(r.id)}
-                      className={`inline-flex items-center gap-1.5 rounded-[var(--karya-radius-sm)] border px-2.5 py-1 text-[12px] ${
+                      className={`inline-flex items-center gap-2 rounded-[var(--karya-radius-sm)] border px-3 py-1 karya-caption ${
                         r.id === selectedRunId
                           ? "border-[var(--karya-brand)] bg-[var(--karya-brand-soft)] font-medium text-[var(--karya-brand)]"
                           : "border-[var(--karya-border-default)] text-[var(--karya-text-secondary)]"
@@ -712,7 +781,7 @@ export default function PayrollPage() {
                         {r.pay_year}-{String(r.pay_month).padStart(2, "0")}
                       </span>
                       {r.is_dry_run && (
-                        <span className="rounded bg-amber-100 px-1 text-[10px] font-semibold text-amber-900">
+                        <span className="rounded bg-[var(--karya-warning-bg)] px-1 karya-caption font-semibold text-[var(--karya-warning-fg)]">
                           DRY
                         </span>
                       )}
@@ -729,45 +798,49 @@ export default function PayrollPage() {
               <>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                   <Card className="p-4">
-                    <div className="text-[12px] text-[var(--karya-text-secondary)]">
+                    <div className="karya-caption text-[var(--karya-text-secondary)]">
                       Processed Headcount
                     </div>
-                    <div className="mt-1 tabular-nums text-[22px] font-semibold text-[var(--karya-text-primary)]">
+                    <div className="mt-1 tabular-nums karya-title font-semibold text-[var(--karya-text-primary)]">
                       {activeRun.total_employees}
                     </div>
-                    <div className="mt-1 text-[12px] text-[var(--karya-text-muted)]">
+                    <div className="mt-1 karya-caption text-[var(--karya-text-muted)]">
                       {activeRun.held_employees} On-Hold (excluded from NEFT)
                     </div>
                   </Card>
                   <Card className="p-4">
-                    <div className="text-[12px] text-[var(--karya-text-secondary)]">Total Gross</div>
-                    <div className="mt-1 tabular-nums text-[22px] font-semibold text-[var(--karya-text-primary)]">
+                    <div className="karya-caption text-[var(--karya-text-secondary)]">
+                      Total Gross
+                    </div>
+                    <div className="mt-1 tabular-nums karya-title font-semibold text-[var(--karya-text-primary)]">
                       {formatInr(activeRun.total_gross)}
                     </div>
-                    <div className="mt-1 tabular-nums text-[12px] text-[var(--karya-text-muted)]">
+                    <div className="mt-1 tabular-nums karya-caption text-[var(--karya-text-muted)]">
                       MoM Delta: {formatInr(reconQ.data?.gross_delta ?? "0")}
                     </div>
                   </Card>
                   <Card className="p-4">
-                    <div className="text-[12px] text-[var(--karya-text-secondary)]">
+                    <div className="karya-caption text-[var(--karya-text-secondary)]">
                       Employer Statutory (PF/ESI/LWF)
                     </div>
-                    <div className="mt-1 tabular-nums text-[22px] font-semibold text-[var(--karya-text-primary)]">
+                    <div className="mt-1 tabular-nums karya-title font-semibold text-[var(--karya-text-primary)]">
                       {formatInr(activeRun.total_employer_statutory)}
                     </div>
-                    <div className="mt-1 tabular-nums text-[12px] text-[var(--karya-text-muted)]">
+                    <div className="mt-1 tabular-nums karya-caption text-[var(--karya-text-muted)]">
                       Employee Ded: {formatInr(activeRun.total_deductions)}
                     </div>
                   </Card>
                   <Card className="p-4">
-                    <div className="text-[12px] text-[var(--karya-text-secondary)]">
+                    <div className="karya-caption text-[var(--karya-text-secondary)]">
                       Net Disbursement
                     </div>
-                    <div className="mt-1 tabular-nums text-[22px] font-semibold text-[var(--karya-brand)]">
+                    <div className="mt-1 tabular-nums karya-title font-semibold text-[var(--karya-brand)]">
                       {formatInr(activeRun.total_net)}
                     </div>
                     <div className="mt-1">
-                      <StatusBadge tone={statusTone[activeRun.status] ?? "neutral"}>
+                      <StatusBadge
+                        tone={statusTone[activeRun.status] ?? "neutral"}
+                      >
                         {formatLabel(activeRun.status)}
                       </StatusBadge>
                     </div>
@@ -794,15 +867,15 @@ export default function PayrollPage() {
                 />
 
                 {wizardStep === "inputs" && (
-                  <Card className="space-y-4 p-5">
+                  <Card className="space-y-4 p-6">
                     <div className="flex items-center justify-between">
                       <div>
                         <h2 className="text-[16px] font-semibold text-[var(--karya-text-primary)]">
                           Effective-Dated India Statutory Rule Packs
                         </h2>
-                        <p className="text-[13px] text-[var(--karya-text-secondary)]">
-                          Zero hardcoded rates: EPF, ESI, State PT, State LWF, TDS (Old/New + 87A
-                          Marginal Relief) & Gratuity.
+                        <p className="text-[16px] leading-6 text-[var(--karya-text-secondary)]">
+                          Zero hardcoded rates: EPF, ESI, State PT, State LWF,
+                          TDS (Old/New + 87A Marginal Relief) & Gratuity.
                         </p>
                       </div>
                       <Button
@@ -822,15 +895,20 @@ export default function PayrollPage() {
                           className="rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] p-3"
                         >
                           <div className="flex items-center justify-between">
-                            <span className="font-semibold text-[13px] text-[var(--karya-text-primary)]">
-                              {rule.rule_type} {rule.state_code ? `(${rule.state_code})` : "(National)"}
+                            <span className="font-semibold text-[16px] leading-6 text-[var(--karya-text-primary)]">
+                              {rule.rule_type}{" "}
+                              {rule.state_code
+                                ? `(${rule.state_code})`
+                                : "(National)"}
                             </span>
-                            <StatusBadge tone="success">v{rule.version_no} Published</StatusBadge>
+                            <StatusBadge tone="success">
+                              v{rule.version_no} Published
+                            </StatusBadge>
                           </div>
-                          <div className="mt-1 text-[12px] text-[var(--karya-text-secondary)]">
+                          <div className="mt-1 karya-caption text-[var(--karya-text-secondary)]">
                             Effective from {rule.effective_from}
                           </div>
-                          <div className="mt-0.5 text-[11px] text-[var(--karya-text-muted)]">
+                          <div className="mt-1 karya-caption text-[var(--karya-text-muted)]">
                             {rule.validated_by_ca ?? "CA Validated"}
                           </div>
                         </div>
@@ -841,17 +919,18 @@ export default function PayrollPage() {
 
                 {wizardStep === "validate" && (
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                    <Card className="p-5">
-                      <div className="flex items-center gap-2 text-[15px] font-semibold text-[var(--karya-danger-fg)]">
+                    <Card className="p-6">
+                      <div className="flex items-center gap-2 text-[16px] leading-6 font-semibold text-[var(--karya-danger-fg)]">
                         <ShieldAlert className="h-4 w-4" />
                         <span>Critical Blockers ({blockers.length})</span>
                       </div>
-                      <p className="mt-1 text-[12px] text-[var(--karya-text-secondary)]">
-                        Must reach zero before submitting payroll to Finance Checker.
+                      <p className="mt-1 karya-caption text-[var(--karya-text-secondary)]">
+                        Must reach zero before submitting payroll to Finance
+                        Checker.
                       </p>
                       <div className="mt-3 space-y-2">
                         {blockers.length === 0 ? (
-                          <div className="flex items-center gap-2 text-[13px] text-emerald-700">
+                          <div className="flex items-center gap-2 text-[16px] leading-6 text-emerald-700">
                             <CheckCircle2 className="h-4 w-4" />
                             <span>All critical pre-payroll checks passed.</span>
                           </div>
@@ -859,7 +938,7 @@ export default function PayrollPage() {
                           blockers.map((b) => (
                             <div
                               key={b}
-                              className="rounded bg-red-50 px-3 py-2 font-mono text-[12px] text-red-900"
+                              className="rounded bg-red-50 px-3 py-2 font-mono karya-caption text-red-900"
                             >
                               {b}
                             </div>
@@ -868,24 +947,25 @@ export default function PayrollPage() {
                       </div>
                     </Card>
 
-                    <Card className="p-5">
-                      <div className="flex items-center gap-2 text-[15px] font-semibold text-amber-700">
+                    <Card className="p-6">
+                      <div className="flex items-center gap-2 text-[16px] leading-6 font-semibold text-amber-700">
                         <AlertTriangle className="h-4 w-4" />
                         <span>Advisory Warnings ({warnings.length})</span>
                       </div>
-                      <p className="mt-1 text-[12px] text-[var(--karya-text-secondary)]">
-                        Review missing UAN/PAN higher-TDS notices and &gt;15% MoM variances.
+                      <p className="mt-1 karya-caption text-[var(--karya-text-secondary)]">
+                        Review missing UAN/PAN higher-TDS notices and &gt;15%
+                        MoM variances.
                       </p>
                       <div className="mt-3 space-y-2">
                         {warnings.length === 0 ? (
-                          <div className="text-[13px] text-[var(--karya-text-muted)]">
+                          <div className="text-[16px] leading-6 text-[var(--karya-text-muted)]">
                             No warnings flagged for this run.
                           </div>
                         ) : (
                           warnings.map((w) => (
                             <div
                               key={w}
-                              className="rounded bg-amber-50 px-3 py-2 font-mono text-[12px] text-amber-950"
+                              className="rounded bg-[var(--karya-warning-bg)] px-3 py-2 font-mono karya-caption text-[var(--karya-warning-fg)]"
                             >
                               {w}
                             </div>
@@ -910,73 +990,90 @@ export default function PayrollPage() {
 
                 {wizardStep === "lock" && (
                   <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                    <Card className="space-y-4 p-5">
+                    <Card className="space-y-4 p-6">
                       <h2 className="text-[16px] font-semibold text-[var(--karya-text-primary)]">
                         2-Stage Maker-Checker Lock Governance
                       </h2>
-                      <p className="text-[13px] text-[var(--karya-text-secondary)]">
-                        Stage 1 locks figures for Bank NEFT & ECR generation (unlockable only by
-                        Company Owner + live TOTP MFA). Stage 2 permanently finalizes disbursement,
-                        settles loan EMIs, and publishes AES-encrypted PDF payslips.
+                      <p className="text-[16px] leading-6 text-[var(--karya-text-secondary)]">
+                        Stage 1 locks figures for Bank NEFT & ECR generation
+                        (unlockable only by Company Owner + live TOTP MFA).
+                        Stage 2 permanently finalizes disbursement, settles loan
+                        EMIs, and publishes AES-encrypted PDF payslips.
                       </p>
 
-                      <div className="flex flex-wrap gap-2.5 pt-2">
+                      <div className="flex flex-wrap gap-3 pt-2">
                         {canEditRun && activeRun.status === "draft" && (
                           <Button
-                            disabled={activeRun.is_dry_run || blockers.length > 0}
+                            disabled={
+                              activeRun.is_dry_run || blockers.length > 0
+                            }
                             loading={transitionMut.isPending}
                             onClick={() => transitionMut.mutate("submit")}
                           >
                             Submit to Finance Checker
                           </Button>
                         )}
-                        {canApproveRun && activeRun.status === "pending_approval" && (
-                          <Button
-                            loading={transitionMut.isPending}
-                            onClick={() => transitionMut.mutate("approve-stage1")}
-                          >
-                            <Lock className="h-4 w-4" />
-                            <span>Approve Stage 1 (Pre-Disbursement)</span>
-                          </Button>
-                        )}
-                        {canUnlockStage1 && activeRun.status === "approved_pre_disbursement" && (
-                          <Button variant="outline" onClick={() => setUnlockOpen(true)}>
-                            <Unlock className="h-4 w-4" />
-                            <span>Owner + MFA Unlock Stage 1</span>
-                          </Button>
-                        )}
-                        {canApproveRun && activeRun.status === "approved_pre_disbursement" && (
-                          <Button
-                            loading={transitionMut.isPending}
-                            onClick={() => transitionMut.mutate("finalize-stage2")}
-                          >
-                            <CheckCircle2 className="h-4 w-4" />
-                            <span>Finalize Stage 2 (Immutable & Publish PDFs)</span>
-                          </Button>
-                        )}
+                        {canApproveRun &&
+                          activeRun.status === "pending_approval" && (
+                            <Button
+                              loading={transitionMut.isPending}
+                              onClick={() =>
+                                transitionMut.mutate("approve-stage1")
+                              }
+                            >
+                              <Lock className="h-4 w-4" />
+                              <span>Approve Stage 1 (Pre-Disbursement)</span>
+                            </Button>
+                          )}
+                        {canUnlockStage1 &&
+                          activeRun.status === "approved_pre_disbursement" && (
+                            <Button
+                              variant="outline"
+                              onClick={() => setUnlockOpen(true)}
+                            >
+                              <Unlock className="h-4 w-4" />
+                              <span>Owner + MFA Unlock Stage 1</span>
+                            </Button>
+                          )}
+                        {canApproveRun &&
+                          activeRun.status === "approved_pre_disbursement" && (
+                            <Button
+                              loading={transitionMut.isPending}
+                              onClick={() =>
+                                transitionMut.mutate("finalize-stage2")
+                              }
+                            >
+                              <CheckCircle2 className="h-4 w-4" />
+                              <span>
+                                Finalize Stage 2 (Immutable & Publish PDFs)
+                              </span>
+                            </Button>
+                          )}
                       </div>
                     </Card>
 
-                    <Card className="space-y-4 p-5">
+                    <Card className="space-y-4 p-6">
                       <h2 className="text-[16px] font-semibold text-[var(--karya-text-primary)]">
                         Disbursement & Statutory Return Files
                       </h2>
                       <div className="flex items-end gap-2">
                         <div className="flex-1">
-                          <label className="text-[12px] font-medium text-[var(--karya-text-secondary)]">
+                          <label className="karya-caption font-medium text-[var(--karya-text-secondary)]">
                             Bank NEFT Format (Excludes On-Hold Rows)
                           </label>
                           <select
                             value={bankFormat}
                             onChange={(e) => setBankFormat(e.target.value)}
-                            className="mt-1 h-9 w-full rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-2.5 text-[13px]"
+                            className="mt-1 h-10 w-full rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[16px] leading-6"
                           >
                             <option value="HDFC">HDFC Corporate NEFT</option>
                             <option value="ICICI">ICICI CIB NEFT</option>
                             <option value="SBI">SBI Corporate Payout</option>
                             <option value="AXIS">Axis Corporate NEFT</option>
                             <option value="KOTAK">Kotak CMS NEFT</option>
-                            <option value="GENERIC_NEFT">Standard Generic NEFT</option>
+                            <option value="GENERIC_NEFT">
+                              Standard Generic NEFT
+                            </option>
                           </select>
                         </div>
                         {canExportRun && (
@@ -984,14 +1081,15 @@ export default function PayrollPage() {
                             variant="secondary"
                             disabled={
                               activeRun.is_dry_run ||
-                              !["approved_pre_disbursement", "disbursed_finalized"].includes(
-                                activeRun.status
-                              )
+                              ![
+                                "approved_pre_disbursement",
+                                "disbursed_finalized",
+                              ].includes(activeRun.status)
                             }
                             onClick={() =>
                               void downloadTextExport(
                                 `/payroll/runs/${activeRun.id}/exports/bank-neft?bank_format=${bankFormat}`,
-                                `neft_${bankFormat}_${activeRun.pay_year}_${activeRun.pay_month}.csv`
+                                `neft_${bankFormat}_${activeRun.pay_year}_${activeRun.pay_month}.csv`,
                               )
                             }
                           >
@@ -1009,7 +1107,7 @@ export default function PayrollPage() {
                             onClick={() =>
                               void downloadTextExport(
                                 `/payroll/runs/${activeRun.id}/exports/epf-ecr`,
-                                `epf_ecr_${activeRun.pay_year}_${activeRun.pay_month}.txt`
+                                `epf_ecr_${activeRun.pay_year}_${activeRun.pay_month}.txt`,
                               )
                             }
                           >
@@ -1021,7 +1119,7 @@ export default function PayrollPage() {
                             onClick={() =>
                               void downloadTextExport(
                                 `/payroll/runs/${activeRun.id}/exports/esi`,
-                                `esi_${activeRun.pay_year}_${activeRun.pay_month}.csv`
+                                `esi_${activeRun.pay_year}_${activeRun.pay_month}.csv`,
                               )
                             }
                           >
@@ -1033,7 +1131,7 @@ export default function PayrollPage() {
                             onClick={() =>
                               void downloadTextExport(
                                 `/payroll/runs/${activeRun.id}/exports/pt-lwf`,
-                                `pt_lwf_${activeRun.pay_year}_${activeRun.pay_month}.csv`
+                                `pt_lwf_${activeRun.pay_year}_${activeRun.pay_month}.csv`,
                               )
                             }
                           >
@@ -1045,7 +1143,7 @@ export default function PayrollPage() {
                             onClick={() =>
                               void downloadTextExport(
                                 `/payroll/filings/form-24q?legal_entity_id=${activeRun.legal_entity_id}&financial_year=2026-27&quarter=Q3`,
-                                `form24q_Q3_2026_27.json`
+                                `form24q_Q3_2026_27.json`,
                               )
                             }
                           >
@@ -1062,14 +1160,15 @@ export default function PayrollPage() {
         ) : (
           /* Employee Self-Service (ESS) Payslips & Tax Portal */
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <Card className="space-y-4 p-5">
+            <Card className="space-y-4 p-6">
               <div className="flex items-center justify-between">
                 <div>
                   <h2 className="text-[16px] font-semibold text-[var(--karya-text-primary)]">
                     My Published Payslips
                   </h2>
-                  <p className="text-[12px] text-[var(--karya-text-secondary)]">
-                    AES-256 encrypted PDF payslips unlocked with your personal formula password.
+                  <p className="karya-caption text-[var(--karya-text-secondary)]">
+                    AES-256 encrypted PDF payslips unlocked with your personal
+                    formula password.
                   </p>
                 </div>
                 <Button
@@ -1077,12 +1176,16 @@ export default function PayrollPage() {
                   variant="ghost"
                   onClick={() => setShowEssAmounts((v) => !v)}
                 >
-                  {showEssAmounts ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  {showEssAmounts ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
                   <span>{showEssAmounts ? "Hide Pay" : "Show Pay"}</span>
                 </Button>
               </div>
 
-              <div className="flex items-center justify-between rounded-[var(--karya-radius-sm)] bg-[var(--karya-bg-subtle)] px-3 py-2 text-[12px]">
+              <div className="flex items-center justify-between rounded-[var(--karya-radius-sm)] bg-[var(--karya-bg-subtle)] px-3 py-2 karya-caption">
                 <span>Annual Tax Certificate (FY 2026-27)</span>
                 <Button
                   size="sm"
@@ -1090,7 +1193,7 @@ export default function PayrollPage() {
                   onClick={() =>
                     void downloadTextExport(
                       "/payroll/my/form-16/pdf?financial_year=2026-27",
-                      "Form16_PartB_2026-27.pdf"
+                      "Form16_PartB_2026-27.pdf",
                     )
                   }
                 >
@@ -1101,7 +1204,7 @@ export default function PayrollPage() {
 
               <div className="space-y-2.5">
                 {(essPayslipsQ.data ?? []).length === 0 ? (
-                  <p className="py-6 text-center text-[13px] text-[var(--karya-text-muted)]">
+                  <p className="py-6 text-center text-[16px] leading-6 text-[var(--karya-text-muted)]">
                     No finalized payslips published yet.
                   </p>
                 ) : (
@@ -1111,15 +1214,20 @@ export default function PayrollPage() {
                       className="flex items-center justify-between rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] p-3"
                     >
                       <div>
-                        <div className="font-medium text-[14px] text-[var(--karya-text-primary)]">
+                        <div className="font-medium text-[16px] leading-6 text-[var(--karya-text-primary)]">
                           {ps.segment_start_date} → {ps.segment_end_date}
                         </div>
-                        <div className="tabular-nums text-[12px] text-[var(--karya-text-secondary)]">
-                          Net Pay: {showEssAmounts ? formatInr(ps.net_pay) : "₹ ••••••"}
+                        <div className="tabular-nums karya-caption text-[var(--karya-text-secondary)]">
+                          Net Pay:{" "}
+                          {showEssAmounts ? formatInr(ps.net_pay) : "₹ ••••••"}
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
-                        <Button size="sm" variant="ghost" onClick={() => setActiveItem(ps)}>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setActiveItem(ps)}
+                        >
                           Breakdown
                         </Button>
                         <Button
@@ -1143,14 +1251,15 @@ export default function PayrollPage() {
               </div>
             </Card>
 
-            <Card className="space-y-4 p-5">
+            <Card className="space-y-4 p-6">
               <div className="flex items-center justify-between">
                 <div>
                   <h2 className="text-[16px] font-semibold text-[var(--karya-text-primary)]">
                     Tax Regime & Investment Declaration (FY 2026-27)
                   </h2>
-                  <p className="text-[12px] text-[var(--karya-text-secondary)]">
-                    Compare Old vs. New Regime and preview live monthly TDS impact.
+                  <p className="karya-caption text-[var(--karya-text-secondary)]">
+                    Compare Old vs. New Regime and preview live monthly TDS
+                    impact.
                   </p>
                 </div>
                 <StatusBadge tone="info">
@@ -1160,34 +1269,40 @@ export default function PayrollPage() {
 
               <div className="grid grid-cols-2 gap-3 rounded-[var(--karya-radius-sm)] bg-[var(--karya-bg-subtle)] p-3">
                 <div>
-                  <div className="text-[11px] text-[var(--karya-text-secondary)]">
+                  <div className="karya-caption text-[var(--karya-text-secondary)]">
                     Projected Annual Tax
                   </div>
-                  <div className="tabular-nums text-[18px] font-semibold text-[var(--karya-text-primary)]">
+                  <div className="tabular-nums karya-title font-semibold text-[var(--karya-text-primary)]">
                     {formatInr(essTaxQ.data?.projected_annual_tax ?? "0")}
                   </div>
                 </div>
                 <div>
-                  <div className="text-[11px] text-[var(--karya-text-secondary)]">
+                  <div className="karya-caption text-[var(--karya-text-secondary)]">
                     Projected Monthly TDS
                   </div>
-                  <div className="tabular-nums text-[18px] font-semibold text-[var(--karya-brand)]">
+                  <div className="tabular-nums karya-title font-semibold text-[var(--karya-brand)]">
                     {formatInr(essTaxQ.data?.projected_monthly_tds ?? "0")}
                   </div>
                 </div>
               </div>
 
-              <div className="flex flex-col gap-1.5">
-                <label className="text-[13px] font-medium text-[var(--karya-text-primary)]">
+              <div className="flex flex-col gap-2">
+                <label className="text-[16px] leading-6 font-medium text-[var(--karya-text-primary)]">
                   Selected Income Tax Regime
                 </label>
                 <select
                   value={essRegime}
-                  onChange={(e) => setEssRegime(e.target.value as "new" | "old")}
-                  className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[14px]"
+                  onChange={(e) =>
+                    setEssRegime(e.target.value as "new" | "old")
+                  }
+                  className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[16px] leading-6"
                 >
-                  <option value="new">New Tax Regime (Sec 115BAC — Default)</option>
-                  <option value="old">Old Tax Regime (With 80C / 80D / HRA Exemptions)</option>
+                  <option value="new">
+                    New Tax Regime (Sec 115BAC — Default)
+                  </option>
+                  <option value="old">
+                    Old Tax Regime (With 80C / 80D / HRA Exemptions)
+                  </option>
                 </select>
               </div>
 
@@ -1214,17 +1329,19 @@ export default function PayrollPage() {
                 </div>
               )}
 
-              <div className="flex gap-2.5 pt-2">
+              <div className="flex flex-col gap-3 pt-2 sm:flex-row">
                 <Button
                   variant="secondary"
                   loading={saveTaxMut.isPending}
                   onClick={() => saveTaxMut.mutate(false)}
+                  className="w-full sm:w-auto"
                 >
                   Save Draft & Recalculate TDS
                 </Button>
                 <Button
                   loading={saveTaxMut.isPending}
                   onClick={() => saveTaxMut.mutate(true)}
+                  className="w-full sm:w-auto"
                 >
                   Submit ITD to Finance
                 </Button>
@@ -1238,7 +1355,11 @@ export default function PayrollPage() {
       <Drawer
         open={Boolean(activeItem)}
         onClose={() => setActiveItem(null)}
-        title={activeItem ? `${activeItem.emp_name} (${activeItem.emp_code})` : "Payslip Breakdown"}
+        title={
+          activeItem
+            ? `${activeItem.emp_name} (${activeItem.emp_code})`
+            : "Payslip Breakdown"
+        }
         description={
           activeItem
             ? `Segment ${activeItem.segment_start_date} to ${activeItem.segment_end_date} • Paid ${activeItem.paid_days}/${activeItem.denominator_days} days`
@@ -1249,7 +1370,7 @@ export default function PayrollPage() {
         {activeItem && (
           <div className="space-y-4">
             {Boolean(activeItem.snapshot.watermark) && (
-              <div className="rounded border border-amber-300 bg-amber-50 px-3 py-2 text-[12px] font-semibold text-amber-900">
+              <div className="rounded border border-[var(--karya-warning-border)] bg-[var(--karya-warning-bg)] px-3 py-2 karya-caption font-semibold text-[var(--karya-warning-fg)]">
                 {String(activeItem.snapshot.watermark)}
               </div>
             )}
@@ -1257,32 +1378,36 @@ export default function PayrollPage() {
               {activeItem.lines.map((ln, idx) => (
                 <div
                   key={`${ln.component_code}-${idx}`}
-                  className="flex items-center justify-between border-b border-[var(--karya-border-default)] py-2 text-[13px]"
+                  className="flex items-center justify-between border-b border-[var(--karya-border-default)] py-2 text-[16px] leading-6"
                 >
                   <div>
                     <span className="font-medium text-[var(--karya-text-primary)]">
                       {ln.component_name}
                     </span>
-                    <span className="ml-2 rounded bg-[var(--karya-bg-subtle)] px-1.5 py-0.5 text-[11px] text-[var(--karya-text-secondary)]">
+                    <span className="ml-2 rounded bg-[var(--karya-bg-subtle)] px-2 py-0.5 karya-caption text-[var(--karya-text-secondary)]">
                       {formatLabel(ln.category)}
                     </span>
                   </div>
-                  <span className="tabular-nums font-medium">{formatInr(ln.amount)}</span>
+                  <span className="tabular-nums font-medium">
+                    {formatInr(ln.amount)}
+                  </span>
                 </div>
               ))}
             </div>
             <div className="rounded-[var(--karya-radius-sm)] bg-[var(--karya-bg-subtle)] p-3.5">
-              <div className="flex justify-between text-[13px]">
+              <div className="flex justify-between text-[16px] leading-6">
                 <span>Gross Earnings</span>
-                <span className="tabular-nums font-medium">{formatInr(activeItem.gross_pay)}</span>
+                <span className="tabular-nums font-medium">
+                  {formatInr(activeItem.gross_pay)}
+                </span>
               </div>
-              <div className="mt-1 flex justify-between text-[13px]">
+              <div className="mt-1 flex justify-between text-[16px] leading-6">
                 <span>Employee Deductions & Statutory</span>
                 <span className="tabular-nums font-medium">
                   -{formatInr(activeItem.total_deductions)}
                 </span>
               </div>
-              <div className="mt-2 flex justify-between border-t border-[var(--karya-border-default)] pt-2 text-[15px] font-semibold">
+              <div className="mt-2 flex justify-between border-t border-[var(--karya-border-default)] pt-2 text-[16px] leading-6 font-semibold">
                 <span>Net Take-Home Pay</span>
                 <span className="tabular-nums text-[var(--karya-brand)]">
                   {formatInr(activeItem.net_pay)}
@@ -1348,7 +1473,9 @@ export default function PayrollPage() {
               helperText={pdfPromptItem.payslip_password_hint ?? undefined}
             />
             <Button
-              onClick={() => void handleDownloadPayslipPdf(pdfPromptItem, pdfPassword)}
+              onClick={() =>
+                void handleDownloadPayslipPdf(pdfPromptItem, pdfPassword)
+              }
             >
               Decrypt & Download PDF
             </Button>

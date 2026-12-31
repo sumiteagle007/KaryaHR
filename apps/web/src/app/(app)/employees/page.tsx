@@ -83,7 +83,8 @@ export default function EmployeesPage() {
     if (!token) return;
     setTemplateDownloading(true);
     try {
-      const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
+      const base =
+        process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
       const res = await fetch(`${base}/employees/import/template`, {
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -96,7 +97,10 @@ export default function EmployeesPage() {
       link.click();
       URL.revokeObjectURL(url);
     } catch {
-      pushToast({ tone: "error", title: "Could not download the import template" });
+      pushToast({
+        tone: "error",
+        title: "Could not download the import template",
+      });
     } finally {
       setTemplateDownloading(false);
     }
@@ -114,17 +118,24 @@ export default function EmployeesPage() {
   const [annualCtc, setAnnualCtc] = React.useState("0");
   const [provisionLogin, setProvisionLogin] = React.useState(false);
   const [initialPassword, setInitialPassword] = React.useState("");
-  const [selectedRoles, setSelectedRoles] = React.useState<string[]>(["employee"]);
+  const [selectedRoles, setSelectedRoles] = React.useState<string[]>([
+    "employee",
+  ]);
   const [shiftId, setShiftId] = React.useState("");
 
   const listQ = useQuery({
     queryKey: ["employees", me?.tenant_id, search, statusFilter, page],
     enabled: Boolean(token),
     queryFn: () => {
-      const params = new URLSearchParams({ page: String(page), page_size: "25" });
+      const params = new URLSearchParams({
+        page: String(page),
+        page_size: "25",
+      });
       if (search.trim()) params.set("search", search.trim());
       if (statusFilter) params.set("status", statusFilter);
-      return apiFetch<EmployeeListResponse>(`/employees?${params.toString()}`, { token });
+      return apiFetch<EmployeeListResponse>(`/employees?${params.toString()}`, {
+        token,
+      });
     },
   });
 
@@ -146,11 +157,14 @@ export default function EmployeesPage() {
   const shiftsQ = useQuery({
     queryKey: ["attendance", "shifts", me?.tenant_id],
     enabled: Boolean(token && addOpen),
-    queryFn: () => apiFetch<{ id: string; name: string }[]>("/attendance/shifts", { token }),
+    queryFn: () =>
+      apiFetch<{ id: string; name: string }[]>("/attendance/shifts", { token }),
   });
   const rolesQ = useQuery({
     queryKey: ["builders", "roles", me?.tenant_id],
-    enabled: Boolean(token && addOpen && me?.permissions.includes("roles.view")),
+    enabled: Boolean(
+      token && addOpen && me?.permissions.includes("roles.view"),
+    ),
     queryFn: () => apiFetch<AssignableRole[]>("/builders/roles", { token }),
   });
   const assignableRoles = assignableWorkspaceRoles(rolesQ.data, me?.role_codes);
@@ -158,10 +172,14 @@ export default function EmployeesPage() {
     queryKey: ["employees", "picker", me?.tenant_id],
     enabled: Boolean(token && addOpen),
     queryFn: () =>
-      apiFetch<{ id: string; emp_code: string; first_name: string; last_name: string }[]>(
-        "/employees/picker?active_only=true",
-        { token }
-      ),
+      apiFetch<
+        {
+          id: string;
+          emp_code: string;
+          first_name: string;
+          last_name: string;
+        }[]
+      >("/employees/picker?active_only=true", { token }),
   });
 
   const createEmp = useMutation({
@@ -183,7 +201,9 @@ export default function EmployeesPage() {
           annual_ctc: annualCtc,
           provision_login: provisionLogin,
           initial_password: provisionLogin ? initialPassword : null,
-          role_codes: provisionLogin ? Array.from(new Set(["employee", ...selectedRoles])) : ["employee"],
+          role_codes: provisionLogin
+            ? Array.from(new Set(["employee", ...selectedRoles]))
+            : ["employee"],
           shift_id: shiftId || null,
         }),
       }),
@@ -238,7 +258,8 @@ export default function EmployeesPage() {
     if (!token) return;
     const form = new FormData();
     form.append("file", file);
-    const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
+    const apiBase =
+      process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
     try {
       const resp = await fetch(`${apiBase}/employees/import/preview`, {
         method: "POST",
@@ -269,7 +290,11 @@ export default function EmployeesPage() {
       header: "EMP ID",
       sortable: true,
       sortValue: (r) => r.emp_code,
-      render: (r) => <span className="font-mono text-[12px] font-medium">{r.emp_code}</span>,
+      render: (r) => (
+        <span className="font-mono karya-caption font-medium">
+          {r.emp_code}
+        </span>
+      ),
     },
     {
       key: "name",
@@ -281,20 +306,28 @@ export default function EmployeesPage() {
           <p className="font-medium">
             {r.first_name} {r.last_name}
           </p>
-          <p className="text-[12px] text-[var(--karya-text-muted)]">{r.work_email}</p>
+          <p className="karya-caption text-[var(--karya-text-muted)]">
+            {r.work_email}
+          </p>
         </div>
       ),
     },
     {
       key: "type",
       header: "Type",
-      render: (r) => <span className="capitalize">{r.employment_type.replace("_", " ")}</span>,
+      render: (r) => (
+        <span className="capitalize">
+          {r.employment_type.replace("_", " ")}
+        </span>
+      ),
     },
     {
       key: "status",
       header: "Status",
       render: (r) => (
-        <StatusBadge tone={statusTone[r.status] ?? "neutral"}>{formatLabel(r.status)}</StatusBadge>
+        <StatusBadge tone={statusTone[r.status] ?? "neutral"}>
+          {formatLabel(r.status)}
+        </StatusBadge>
       ),
     },
     {
@@ -311,7 +344,7 @@ export default function EmployeesPage() {
 
   return (
     <AppShell>
-      <div className="space-y-5">
+      <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <PageHeader
             title="Employees"
@@ -341,7 +374,7 @@ export default function EmployeesPage() {
                 setPage(1);
               }}
               placeholder="Search name, EMP ID, or email..."
-              className="h-10 w-full rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] pl-9 pr-3 text-[14px]"
+              className="h-10 w-full rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] pl-9 pr-3 text-[16px] leading-6"
             />
           </div>
           <select
@@ -351,7 +384,7 @@ export default function EmployeesPage() {
               setStatusFilter(e.target.value);
               setPage(1);
             }}
-            className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[14px]"
+            className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[16px] leading-6"
           >
             <option value="">All Statuses</option>
             <option value="probation">Probation</option>
@@ -385,7 +418,11 @@ export default function EmployeesPage() {
         />
       </div>
 
-      <Drawer open={addOpen} onClose={() => setAddOpen(false)} title="Add Employee">
+      <Drawer
+        open={addOpen}
+        onClose={() => setAddOpen(false)}
+        title="Add Employee"
+      >
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -400,11 +437,33 @@ export default function EmployeesPage() {
             onChange={(e) => setEmpCode(e.target.value)}
           />
           <div className="grid gap-3 sm:grid-cols-2">
-            <Input label="First Name" required value={firstName} onChange={(e) => setFirstName(e.target.value)} />
-            <Input label="Last Name" required value={lastName} onChange={(e) => setLastName(e.target.value)} />
+            <Input
+              label="First Name"
+              required
+              value={firstName}
+              onChange={(e) => setFirstName(e.target.value)}
+            />
+            <Input
+              label="Last Name"
+              required
+              value={lastName}
+              onChange={(e) => setLastName(e.target.value)}
+            />
           </div>
-          <Input label="Work Email" type="email" required value={workEmail} onChange={(e) => setWorkEmail(e.target.value)} />
-          <Input label="Date of Joining" type="date" required value={doj} onChange={(e) => setDoj(e.target.value)} />
+          <Input
+            label="Work Email"
+            type="email"
+            required
+            value={workEmail}
+            onChange={(e) => setWorkEmail(e.target.value)}
+          />
+          <Input
+            label="Date of Joining"
+            type="date"
+            required
+            value={doj}
+            onChange={(e) => setDoj(e.target.value)}
+          />
 
           <div className="grid gap-3 sm:grid-cols-3">
             <select
@@ -412,11 +471,13 @@ export default function EmployeesPage() {
               required
               value={branchId}
               onChange={(e) => setBranchId(e.target.value)}
-              className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] px-2 text-[13px]"
+              className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] px-2 text-[16px] leading-6"
             >
               <option value="">Select Branch*</option>
               {(branchesQ.data ?? []).map((b) => (
-                <option key={b.id} value={b.id}>{b.name}</option>
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
               ))}
             </select>
             <select
@@ -424,11 +485,13 @@ export default function EmployeesPage() {
               required
               value={deptId}
               onChange={(e) => setDeptId(e.target.value)}
-              className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] px-2 text-[13px]"
+              className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] px-2 text-[16px] leading-6"
             >
               <option value="">Select Dept*</option>
               {(deptsQ.data ?? []).map((d) => (
-                <option key={d.id} value={d.id}>{d.name}</option>
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
               ))}
             </select>
             <select
@@ -436,24 +499,29 @@ export default function EmployeesPage() {
               required
               value={desigId}
               onChange={(e) => setDesigId(e.target.value)}
-              className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] px-2 text-[13px]"
+              className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] px-2 text-[16px] leading-6"
             >
               <option value="">Select Role*</option>
               {(desigsQ.data ?? []).map((ds) => (
-                <option key={ds.id} value={ds.id}>{ds.name}</option>
+                <option key={ds.id} value={ds.id}>
+                  {ds.name}
+                </option>
               ))}
             </select>
           </div>
 
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="add-shift" className="text-[13px] font-medium">
+          <div className="flex flex-col gap-2">
+            <label
+              htmlFor="add-shift"
+              className="text-[16px] leading-6 font-medium"
+            >
               Default Shift
             </label>
             <select
               id="add-shift"
               value={shiftId}
               onChange={(e) => setShiftId(e.target.value)}
-              className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] px-2 text-[13px]"
+              className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] px-2 text-[16px] leading-6"
             >
               <option value="">Use company policy shift</option>
               {(shiftsQ.data ?? []).map((shift) => (
@@ -485,7 +553,7 @@ export default function EmployeesPage() {
           />
 
           <div className="space-y-3 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-subtle)] p-3">
-            <label className="flex items-center gap-2 text-[13px] font-medium">
+            <label className="flex items-center gap-2 text-[16px] leading-6 font-medium">
               <input
                 type="checkbox"
                 checked={provisionLogin}
@@ -515,8 +583,12 @@ export default function EmployeesPage() {
           </div>
 
           <div className="flex justify-end gap-2 pt-3">
-            <Button variant="outline" onClick={() => setAddOpen(false)}>Cancel</Button>
-            <Button type="submit" loading={createEmp.isPending}>Create Employee</Button>
+            <Button variant="outline" onClick={() => setAddOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={createEmp.isPending}>
+              Create Employee
+            </Button>
           </div>
         </form>
       </Drawer>
@@ -546,19 +618,23 @@ export default function EmployeesPage() {
               const f = e.target.files?.[0];
               if (f) void handleFileUpload(f);
             }}
-            className="block w-full rounded-[var(--karya-radius-sm)] border border-dashed border-[var(--karya-border-strong)] p-4 text-[13px]"
+            className="block w-full rounded-[var(--karya-radius-sm)] border border-dashed border-[var(--karya-border-strong)] p-4 text-[16px] leading-6"
           />
 
           {preview && (
             <div className="space-y-3">
-              <div className="flex gap-3 text-[13px]">
-                <StatusBadge tone="success">Valid: {preview.valid_count}</StatusBadge>
-                <StatusBadge tone={preview.error_count > 0 ? "danger" : "neutral"}>
+              <div className="flex gap-3 text-[16px] leading-6">
+                <StatusBadge tone="success">
+                  Valid: {preview.valid_count}
+                </StatusBadge>
+                <StatusBadge
+                  tone={preview.error_count > 0 ? "danger" : "neutral"}
+                >
                   Errors: {preview.error_count}
                 </StatusBadge>
               </div>
               {preview.errors.length > 0 && (
-                <ul className="max-h-48 space-y-1 overflow-y-auto rounded bg-[var(--karya-danger-bg)] p-3 text-[12px] text-[var(--karya-danger-fg)]">
+                <ul className="max-h-48 space-y-1 overflow-y-auto rounded bg-[var(--karya-danger-bg)] p-3 karya-caption text-[var(--karya-danger-fg)]">
                   {preview.errors.map((er, i) => (
                     <li key={i}>
                       Row {er.row_number} ({er.field}): {er.message}
@@ -568,7 +644,9 @@ export default function EmployeesPage() {
               )}
               <div className="flex justify-end">
                 <Button
-                  disabled={preview.valid_count === 0 || preview.error_count > 0}
+                  disabled={
+                    preview.valid_count === 0 || preview.error_count > 0
+                  }
                   loading={commitImport.isPending}
                   onClick={() => commitImport.mutate()}
                 >

@@ -9,10 +9,14 @@ export function LoadingSkeleton({
   className?: string;
 }) {
   return (
-    <div className={cn("space-y-3", className)} aria-busy="true" aria-live="polite">
+    <div
+      className={cn("space-y-4", className)}
+      aria-busy="true"
+      aria-live="polite"
+    >
       <span className="sr-only">Loading</span>
-      <Skeleton className="h-8 w-48" />
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <Skeleton className="h-10 w-48" />
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Skeleton className="h-24" />
         <Skeleton className="h-24" />
         <Skeleton className="h-24" />

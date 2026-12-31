@@ -27,78 +27,79 @@ const pillars = [
 
 export function LandingPage() {
   return (
-    <div className="min-h-screen bg-[#12082a] text-white">
+    <div className="min-h-screen bg-[var(--karya-bg-canvas)] text-[var(--karya-text-primary)]">
       <div className="relative overflow-hidden">
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,_rgba(99,102,241,0.35),_transparent_42%),radial-gradient(circle_at_80%_20%,_rgba(34,211,238,0.22),_transparent_36%),linear-gradient(180deg,_#1b0b3a_0%,_#12082a_55%,_#0b0618_100%)]" />
-        <div className="pointer-events-none absolute -right-24 top-24 h-72 w-[42rem] rotate-[-18deg] rounded-full bg-gradient-to-r from-cyan-300/0 via-cyan-300/40 to-indigo-400/0 blur-2xl" />
-        <div className="pointer-events-none absolute -left-16 bottom-0 h-56 w-[36rem] rotate-[12deg] rounded-full bg-gradient-to-r from-violet-500/0 via-fuchsia-400/25 to-cyan-300/0 blur-2xl" />
-
-        <header className="relative z-10 mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-5 sm:px-8">
-          <span className="rounded-2xl bg-white px-3 py-1.5 shadow-lg shadow-indigo-950/20">
-            <KaryaLogo href="/" priority className="h-9 sm:h-10" />
-          </span>
-          <nav className="flex items-center gap-2 sm:gap-3">
+        <header className="relative z-10 mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-6 md:px-6">
+          <KaryaLogo href="/" priority className="h-10" />
+          <nav className="flex items-center gap-2">
             <Link
               href="/login/employee"
-              className="whitespace-nowrap rounded-full px-3 py-2 text-sm font-medium text-white/85 hover:bg-white/10 hover:text-white sm:px-4"
+              className="inline-flex min-h-12 items-center whitespace-nowrap rounded-[var(--karya-radius-sm)] px-4 text-[16px] leading-6 font-medium text-[var(--karya-text-secondary)] hover:bg-[var(--karya-glass-1-fill-hover)] hover:text-[var(--karya-text-primary)] md:min-h-10"
             >
               Employee login
             </Link>
             <Link
               href="/login/platform"
-              className="whitespace-nowrap rounded-full px-3 py-2 text-sm font-medium text-white/85 hover:bg-white/10 hover:text-white sm:px-4"
+              className="inline-flex min-h-12 items-center whitespace-nowrap rounded-[var(--karya-radius-sm)] px-4 text-[16px] leading-6 font-medium text-[var(--karya-text-secondary)] hover:bg-[var(--karya-glass-1-fill-hover)] hover:text-[var(--karya-text-primary)] md:min-h-10"
             >
               Platform owner login
             </Link>
           </nav>
         </header>
 
-        <section className="relative z-10 mx-auto grid max-w-6xl gap-10 px-5 pb-20 pt-10 sm:px-8 lg:grid-cols-[1.15fr_0.85fr] lg:items-center lg:pt-16">
-          <div>
-            <p className="text-sm font-medium uppercase tracking-[0.22em] text-cyan-200/90">
+        <section className="relative z-10 mx-auto grid max-w-6xl gap-8 px-4 pb-16 pt-8 md:px-6 lg:grid-cols-12 lg:items-center lg:gap-6 lg:pt-16">
+          <div className="lg:col-span-7">
+            <p className="karya-caption uppercase text-[var(--karya-brand)]">
               Complete HRMS solutions
             </p>
-            <h1 className="mt-4 max-w-xl text-4xl font-semibold tracking-tight text-white sm:text-5xl lg:text-[3.4rem] lg:leading-[1.08]">
+            <h1 className="karya-page-title mt-4 max-w-xl text-[var(--karya-text-primary)]">
               Transforming HR for a Smarter Tomorrow
             </h1>
-            <p className="mt-5 max-w-xl text-base leading-7 text-indigo-100/85 sm:text-lg">
-              KaryaHR brings hiring-to-exit people operations, attendance, leave, and India payroll
-              into one secure workspace for growing companies.
+            <p className="mt-4 max-w-xl text-[16px] leading-6 text-[var(--karya-text-secondary)]">
+              KaryaHR brings hiring-to-exit people operations, attendance,
+              leave, and India payroll into one secure workspace for growing
+              companies.
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Link
                 href="/login/employee"
-                className="inline-flex items-center justify-center rounded-full border border-white/20 bg-white/5 px-5 py-3 text-sm font-semibold text-white hover:bg-white/10"
+                className="inline-flex min-h-12 items-center justify-center rounded-[var(--karya-radius-sm)] bg-[var(--karya-brand-solid)] px-6 text-[16px] leading-6 font-medium text-white hover:bg-[var(--karya-brand-hover)]"
               >
                 Employee login
               </Link>
               <Link
                 href="/login/platform"
-                className="inline-flex items-center justify-center rounded-full border border-white/20 bg-white/5 px-5 py-3 text-sm font-semibold text-white hover:bg-white/10"
+                className="karya-glass-1 inline-flex min-h-12 items-center justify-center rounded-[var(--karya-radius-sm)] px-6 text-[16px] leading-6 font-medium text-[var(--karya-text-primary)]"
               >
                 Platform owner login
               </Link>
             </div>
           </div>
 
-          <div className="rounded-[28px] border border-white/10 bg-white/5 p-6 shadow-2xl shadow-indigo-950/40 backdrop-blur-md">
-            <p className="text-sm font-medium text-cyan-100">Sign in to KaryaHR</p>
-            <div className="mt-5 space-y-3">
+          <div className="karya-glass-1 rounded-[var(--karya-radius-lg)] p-6 lg:col-span-5">
+            <p className="text-[16px] leading-6 font-medium text-[var(--karya-text-secondary)]">
+              Sign in to KaryaHR
+            </p>
+            <div className="mt-6 space-y-3">
               <Link
                 href="/login/platform"
-                className="block rounded-2xl bg-white/5 px-4 py-3 hover:bg-white/10"
+                className="karya-glass-1 block rounded-[var(--karya-radius-md)] px-4 py-4"
               >
-                <p className="text-sm font-semibold text-white">Platform owner login</p>
-                <p className="mt-1 text-sm leading-6 text-indigo-50/90">
+                <p className="text-[16px] leading-6 font-semibold text-[var(--karya-text-primary)]">
+                  Platform owner login
+                </p>
+                <p className="mt-1 text-[16px] leading-6 text-[var(--karya-text-secondary)]">
                   Open the Platform Console. No workspace slug is required.
                 </p>
               </Link>
               <Link
                 href="/login/employee"
-                className="block rounded-2xl bg-white/5 px-4 py-3 hover:bg-white/10"
+                className="karya-glass-1 block rounded-[var(--karya-radius-md)] px-4 py-4"
               >
-                <p className="text-sm font-semibold text-white">Employee login</p>
-                <p className="mt-1 text-sm leading-6 text-indigo-50/90">
+                <p className="text-[16px] leading-6 font-semibold text-[var(--karya-text-primary)]">
+                  Employee login
+                </p>
+                <p className="mt-1 text-[16px] leading-6 text-[var(--karya-text-secondary)]">
                   Sign in to a company workspace. Workspace slug is required.
                 </p>
               </Link>
@@ -107,25 +108,32 @@ export function LandingPage() {
         </section>
       </div>
 
-      <section className="bg-[#f7f5ff] px-5 py-16 text-slate-900 sm:px-8">
+      <section className="px-4 py-16 md:px-6">
         <div className="mx-auto max-w-6xl">
-          <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">A calmer operating system for HR</h2>
-          <p className="mt-3 max-w-2xl text-slate-600">
-            The public site stays separate from employee data. Sign in to open your workspace.
+          <h2 className="karya-title">A calmer operating system for HR</h2>
+          <p className="mt-3 max-w-2xl text-[16px] leading-6 text-[var(--karya-text-secondary)]">
+            The public site stays separate from employee data. Sign in to open
+            your workspace.
           </p>
-          <div className="mt-10 grid gap-4 md:grid-cols-2">
+          <div className="mt-8 grid gap-4 md:grid-cols-2 md:gap-6">
             {pillars.map((pillar) => {
               const Icon = pillar.icon;
               return (
                 <article
                   key={pillar.title}
-                  className="rounded-3xl border border-indigo-100 bg-white p-6 shadow-sm"
+                  className="karya-glass-1 rounded-[var(--karya-radius-md)] p-6"
                 >
-                  <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-700">
-                    <Icon className="h-5 w-5" aria-hidden="true" />
+                  <div className="flex h-10 w-10 items-center justify-center rounded-[var(--karya-radius-sm)] bg-[var(--karya-brand-soft)] text-[var(--karya-brand)]">
+                    <Icon
+                      className="h-5 w-5"
+                      strokeWidth={1.5}
+                      aria-hidden="true"
+                    />
                   </div>
-                  <h3 className="mt-4 text-lg font-semibold">{pillar.title}</h3>
-                  <p className="mt-2 text-sm leading-6 text-slate-600">{pillar.body}</p>
+                  <h3 className="karya-title mt-4">{pillar.title}</h3>
+                  <p className="mt-2 text-[16px] leading-6 text-[var(--karya-text-secondary)]">
+                    {pillar.body}
+                  </p>
                 </article>
               );
             })}
@@ -133,12 +141,12 @@ export function LandingPage() {
         </div>
       </section>
 
-      <footer className="border-t border-white/10 bg-[#0b0618] px-5 py-8 text-sm text-indigo-100/70 sm:px-8">
+      <footer className="border-t border-[var(--karya-border-default)] px-4 py-8 md:px-6">
         <div className="mx-auto flex max-w-6xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <span className="inline-flex rounded-xl bg-white px-2.5 py-1">
-            <KaryaLogo href="/" className="h-8" />
-          </span>
-          <p>© {new Date().getFullYear()} KaryaHR. Complete HRMS solutions.</p>
+          <KaryaLogo href="/" className="h-8" />
+          <p className="karya-caption text-[var(--karya-text-muted)]">
+            © {new Date().getFullYear()} KaryaHR. Complete HRMS solutions.
+          </p>
         </div>
       </footer>
     </div>

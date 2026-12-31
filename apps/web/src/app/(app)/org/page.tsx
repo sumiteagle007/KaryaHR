@@ -72,13 +72,15 @@ export default function OrganizationPage() {
 
   const [name, setName] = React.useState("");
   const [codeOrState, setCodeOrState] = React.useState("");
-  const [dayBasis, setDayBasis] = React.useState<"calendar_days" | "fixed_30" | "working_days">(
-    "calendar_days"
-  );
+  const [dayBasis, setDayBasis] = React.useState<
+    "calendar_days" | "fixed_30" | "working_days"
+  >("calendar_days");
   const [lat, setLat] = React.useState("");
   const [lng, setLng] = React.useState("");
   const [radiusM, setRadiusM] = React.useState("100");
-  const [locationBranch, setLocationBranch] = React.useState<Branch | null>(null);
+  const [locationBranch, setLocationBranch] = React.useState<Branch | null>(
+    null,
+  );
   const [locationError, setLocationError] = React.useState<string | null>(null);
   const [locating, setLocating] = React.useState(false);
 
@@ -129,7 +131,12 @@ export default function OrganizationPage() {
   });
 
   const confirmDelete = (path: string, label: string) => {
-    if (!window.confirm(`Delete ${label}? This cannot be undone from this screen.`)) return;
+    if (
+      !window.confirm(
+        `Delete ${label}? This cannot be undone from this screen.`,
+      )
+    )
+      return;
     deleteMutation.mutate({ path, label });
   };
 
@@ -238,14 +245,21 @@ export default function OrganizationPage() {
   });
 
   const branchCols: DataColumn<Branch>[] = [
-    { key: "name", header: "Branch Name", sortable: true, sortValue: (r) => r.name, render: (r) => r.name },
+    {
+      key: "name",
+      header: "Branch Name",
+      sortable: true,
+      sortValue: (r) => r.name,
+      render: (r) => r.name,
+    },
     {
       key: "location",
       header: "Punch location",
       render: (r) =>
         r.lat != null && r.lng != null && r.geofence_radius_m != null ? (
-          <span className="font-mono text-[12px]">
-            {Number(r.lat).toFixed(6)}, {Number(r.lng).toFixed(6)} · {r.geofence_radius_m} m
+          <span className="font-mono karya-caption">
+            {Number(r.lat).toFixed(6)}, {Number(r.lng).toFixed(6)} ·{" "}
+            {r.geofence_radius_m} m
           </span>
         ) : (
           <StatusBadge tone="warning">Location not set</StatusBadge>
@@ -264,11 +278,17 @@ export default function OrganizationPage() {
                 setLocationBranch(r);
                 setLat(r.lat != null ? String(r.lat) : "");
                 setLng(r.lng != null ? String(r.lng) : "");
-                setRadiusM(r.geofence_radius_m != null ? String(r.geofence_radius_m) : "100");
+                setRadiusM(
+                  r.geofence_radius_m != null
+                    ? String(r.geofence_radius_m)
+                    : "100",
+                );
                 setLocationError(null);
               }}
             >
-              {r.lat != null && r.lng != null ? "Update location" : "Set location"}
+              {r.lat != null && r.lng != null
+                ? "Update location"
+                : "Set location"}
             </Button>
           ) : null}
           {canDelete ? (
@@ -288,15 +308,27 @@ export default function OrganizationPage() {
       header: "State",
       sortable: true,
       sortValue: (r) => r.state_code,
-      render: (r) => <span className="font-mono text-[12px]">{r.state_code}</span>,
+      render: (r) => (
+        <span className="font-mono karya-caption">{r.state_code}</span>
+      ),
     },
     { key: "country", header: "Country", render: (r) => r.country_code },
     { key: "tz", header: "Timezone", render: (r) => r.timezone },
   ];
 
   const deptCols: DataColumn<Department>[] = [
-    { key: "name", header: "Department", sortable: true, sortValue: (r) => r.name, render: (r) => r.name },
-    { key: "code", header: "Code", render: (r) => <span className="font-mono text-[12px]">{r.code}</span> },
+    {
+      key: "name",
+      header: "Department",
+      sortable: true,
+      sortValue: (r) => r.name,
+      render: (r) => r.name,
+    },
+    {
+      key: "code",
+      header: "Code",
+      render: (r) => <span className="font-mono karya-caption">{r.code}</span>,
+    },
     ...(canDelete
       ? [
           {
@@ -306,7 +338,9 @@ export default function OrganizationPage() {
               <Button
                 size="sm"
                 variant="destructive"
-                onClick={() => confirmDelete(`/org/departments/${r.id}`, r.name)}
+                onClick={() =>
+                  confirmDelete(`/org/departments/${r.id}`, r.name)
+                }
               >
                 Delete
               </Button>
@@ -317,8 +351,18 @@ export default function OrganizationPage() {
   ];
 
   const desigCols: DataColumn<Designation>[] = [
-    { key: "name", header: "Designation", sortable: true, sortValue: (r) => r.name, render: (r) => r.name },
-    { key: "code", header: "Code", render: (r) => <span className="font-mono text-[12px]">{r.code}</span> },
+    {
+      key: "name",
+      header: "Designation",
+      sortable: true,
+      sortValue: (r) => r.name,
+      render: (r) => r.name,
+    },
+    {
+      key: "code",
+      header: "Code",
+      render: (r) => <span className="font-mono karya-caption">{r.code}</span>,
+    },
     ...(canDelete
       ? [
           {
@@ -328,7 +372,9 @@ export default function OrganizationPage() {
               <Button
                 size="sm"
                 variant="destructive"
-                onClick={() => confirmDelete(`/org/designations/${r.id}`, r.name)}
+                onClick={() =>
+                  confirmDelete(`/org/designations/${r.id}`, r.name)
+                }
               >
                 Delete
               </Button>
@@ -340,8 +386,19 @@ export default function OrganizationPage() {
 
   const pgCols: DataColumn<PayGroup>[] = [
     { key: "name", header: "Pay Group", render: (r) => r.name },
-    { key: "cutoff", header: "Cutoff Window", render: (r) => `Day ${r.attendance_cutoff_start_day}–${r.attendance_cutoff_end_day}` },
-    { key: "basis", header: "Day Basis", render: (r) => <StatusBadge tone="info">{formatLabel(r.day_calc_basis)}</StatusBadge> },
+    {
+      key: "cutoff",
+      header: "Cutoff Window",
+      render: (r) =>
+        `Day ${r.attendance_cutoff_start_day}–${r.attendance_cutoff_end_day}`,
+    },
+    {
+      key: "basis",
+      header: "Day Basis",
+      render: (r) => (
+        <StatusBadge tone="info">{formatLabel(r.day_calc_basis)}</StatusBadge>
+      ),
+    },
     ...(canDelete
       ? [
           {
@@ -363,7 +420,7 @@ export default function OrganizationPage() {
 
   return (
     <AppShell>
-      <div className="min-w-0 space-y-5">
+      <div className="min-w-0 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <PageHeader
             title="Organization"
@@ -372,7 +429,14 @@ export default function OrganizationPage() {
           {tab !== "settings" && canCreate && (
             <Button onClick={() => setDrawerOpen(true)}>
               <Plus className="h-4 w-4" aria-hidden="true" />
-              Add {tab === "branches" ? "Branch" : tab === "departments" ? "Department" : tab === "designations" ? "Designation" : "Pay Group"}
+              Add{" "}
+              {tab === "branches"
+                ? "Branch"
+                : tab === "departments"
+                  ? "Department"
+                  : tab === "designations"
+                    ? "Designation"
+                    : "Pay Group"}
             </Button>
           )}
         </div>
@@ -381,10 +445,26 @@ export default function OrganizationPage() {
           activeId={tab}
           onChange={setTab}
           items={[
-            { id: "branches", label: "Branches", count: branchesQ.data?.length },
-            { id: "departments", label: "Departments", count: deptsQ.data?.length },
-            { id: "designations", label: "Designations", count: desigsQ.data?.length },
-            { id: "pay_groups", label: "Pay Groups", count: payGroupsQ.data?.length },
+            {
+              id: "branches",
+              label: "Branches",
+              count: branchesQ.data?.length,
+            },
+            {
+              id: "departments",
+              label: "Departments",
+              count: deptsQ.data?.length,
+            },
+            {
+              id: "designations",
+              label: "Designations",
+              count: desigsQ.data?.length,
+            },
+            {
+              id: "pay_groups",
+              label: "Pay Groups",
+              count: payGroupsQ.data?.length,
+            },
             { id: "settings", label: "Optional Toggles" },
           ]}
         />
@@ -397,7 +477,11 @@ export default function OrganizationPage() {
             isLoading={branchesQ.isLoading}
             emptyTitle="No branches added yet"
             emptyDescription="Add your first branch with its state code and office coordinates. Punch in and punch out are allowed within the saved radius."
-            emptyAction={canCreate ? <Button onClick={() => setDrawerOpen(true)}>Add Branch</Button> : undefined}
+            emptyAction={
+              canCreate ? (
+                <Button onClick={() => setDrawerOpen(true)}>Add Branch</Button>
+              ) : undefined
+            }
           />
         )}
 
@@ -409,7 +493,13 @@ export default function OrganizationPage() {
             isLoading={deptsQ.isLoading}
             emptyTitle="No departments added yet"
             emptyDescription="Create departments to organize reporting teams and policy overrides."
-            emptyAction={canCreate ? <Button onClick={() => setDrawerOpen(true)}>Add Department</Button> : undefined}
+            emptyAction={
+              canCreate ? (
+                <Button onClick={() => setDrawerOpen(true)}>
+                  Add Department
+                </Button>
+              ) : undefined
+            }
           />
         )}
 
@@ -421,7 +511,13 @@ export default function OrganizationPage() {
             isLoading={desigsQ.isLoading}
             emptyTitle="No designations added yet"
             emptyDescription="Define job titles before importing or creating employees."
-            emptyAction={canCreate ? <Button onClick={() => setDrawerOpen(true)}>Add Designation</Button> : undefined}
+            emptyAction={
+              canCreate ? (
+                <Button onClick={() => setDrawerOpen(true)}>
+                  Add Designation
+                </Button>
+              ) : undefined
+            }
           />
         )}
 
@@ -433,35 +529,67 @@ export default function OrganizationPage() {
             isLoading={payGroupsQ.isLoading}
             emptyTitle="No pay groups configured"
             emptyDescription="Create pay groups for different cutoffs (e.g., 1st–31st Salaried vs. 25th–24th Contract)."
-            emptyAction={canCreate ? <Button onClick={() => setDrawerOpen(true)}>Add Pay Group</Button> : undefined}
+            emptyAction={
+              canCreate ? (
+                <Button onClick={() => setDrawerOpen(true)}>
+                  Add Pay Group
+                </Button>
+              ) : undefined
+            }
           />
         )}
 
         {tab === "settings" && settingsQ.data && (
           <Card>
-            <h2 className="text-[16px] font-semibold">Optional Organizational Dimensions</h2>
-            <p className="mt-1 text-[13px] text-[var(--karya-text-secondary)]">
-              Keep your workspace lean on Day 1, and unlock extra hierarchy fields as you scale.
+            <h2 className="text-[16px] font-semibold">
+              Optional Organizational Dimensions
+            </h2>
+            <p className="mt-1 text-[16px] leading-6 text-[var(--karya-text-secondary)]">
+              Keep your workspace lean on Day 1, and unlock extra hierarchy
+              fields as you scale.
             </p>
             <div className="mt-4 divide-y divide-[var(--karya-border-default)]">
               {(
                 [
-                  ["enable_grades", "Grades / Bands", "Enable job grades for leave and expense limits"],
-                  ["enable_cost_centers", "Cost Centers", "Enable project/department payroll JV grouping"],
-                  ["enable_dotted_manager", "Dotted-Line Manager", "Track matrix / project reporting managers"],
-                  ["enable_employee_categories", "Employee Categories", "Classify Office, Field Sales, and Shift workers"],
+                  [
+                    "enable_grades",
+                    "Grades / Bands",
+                    "Enable job grades for leave and expense limits",
+                  ],
+                  [
+                    "enable_cost_centers",
+                    "Cost Centers",
+                    "Enable project/department payroll JV grouping",
+                  ],
+                  [
+                    "enable_dotted_manager",
+                    "Dotted-Line Manager",
+                    "Track matrix / project reporting managers",
+                  ],
+                  [
+                    "enable_employee_categories",
+                    "Employee Categories",
+                    "Classify Office, Field Sales, and Shift workers",
+                  ],
                 ] as const
               ).map(([key, title, desc]) => (
-                <div key={key} className="flex items-center justify-between py-3">
+                <div
+                  key={key}
+                  className="flex items-center justify-between py-3"
+                >
                   <div>
-                    <p className="text-[14px] font-medium">{title}</p>
-                    <p className="text-[12px] text-[var(--karya-text-secondary)]">{desc}</p>
+                    <p className="text-[16px] leading-6 font-medium">{title}</p>
+                    <p className="karya-caption text-[var(--karya-text-secondary)]">
+                      {desc}
+                    </p>
                   </div>
                   <input
                     type="checkbox"
                     aria-label={title}
                     checked={settingsQ.data[key]}
-                    onChange={(e) => toggleSetting.mutate({ [key]: e.target.checked })}
+                    onChange={(e) =>
+                      toggleSetting.mutate({ [key]: e.target.checked })
+                    }
                     className="h-5 w-5 accent-[var(--karya-brand)]"
                   />
                 </div>
@@ -485,7 +613,9 @@ export default function OrganizationPage() {
               return;
             }
             if (tab !== "pay_groups" && !codeOrState.trim()) {
-              setLocationError(tab === "branches" ? "Enter the state code." : "Enter a code.");
+              setLocationError(
+                tab === "branches" ? "Enter the state code." : "Enter a code.",
+              );
               return;
             }
             if (tab === "branches") {
@@ -503,18 +633,29 @@ export default function OrganizationPage() {
           <Input
             label="Name"
             required
-            placeholder={tab === "branches" ? "Mumbai HQ" : tab === "departments" ? "Engineering" : "Software Engineer"}
+            placeholder={
+              tab === "branches"
+                ? "Mumbai HQ"
+                : tab === "departments"
+                  ? "Engineering"
+                  : "Software Engineer"
+            }
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
           {locationError && tab !== "branches" ? (
-            <p role="alert" className="text-[12px] text-[var(--karya-danger-fg)]">
+            <p
+              role="alert"
+              className="karya-caption text-[var(--karya-danger-fg)]"
+            >
               {locationError}
             </p>
           ) : null}
           {tab !== "pay_groups" ? (
             <Input
-              label={tab === "branches" ? "State Code (e.g. MH, KA, TN)" : "Code"}
+              label={
+                tab === "branches" ? "State Code (e.g. MH, KA, TN)" : "Code"
+              }
               required
               placeholder={tab === "branches" ? "MH" : "ENG"}
               value={codeOrState}
@@ -532,31 +673,50 @@ export default function OrganizationPage() {
               onLng={setLng}
               onRadius={setRadiusM}
               onUseCurrentLocation={() =>
-                void fillCurrentLocation(setLat, setLng, setLocationError, setLocating)
+                void fillCurrentLocation(
+                  setLat,
+                  setLng,
+                  setLocationError,
+                  setLocating,
+                )
               }
             />
           ) : null}
           {tab === "pay_groups" ? (
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="day_calc_basis" className="text-[13px] font-medium">
+            <div className="flex flex-col gap-2">
+              <label
+                htmlFor="day_calc_basis"
+                className="text-[16px] leading-6 font-medium"
+              >
                 Daily Rate Denominator
               </label>
               <select
                 id="day_calc_basis"
                 value={dayBasis}
                 onChange={(e) =>
-                  setDayBasis(e.target.value as "calendar_days" | "fixed_30" | "working_days")
+                  setDayBasis(
+                    e.target.value as
+                      "calendar_days" | "fixed_30" | "working_days",
+                  )
                 }
-                className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] px-3 text-[14px]"
+                className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] px-3 text-[16px] leading-6"
               >
-                <option value="calendar_days">Calendar Days (28/29/30/31)</option>
+                <option value="calendar_days">
+                  Calendar Days (28/29/30/31)
+                </option>
                 <option value="fixed_30">Fixed 30 Days</option>
-                <option value="working_days">Working Days (Excl. Weekly Offs)</option>
+                <option value="working_days">
+                  Working Days (Excl. Weekly Offs)
+                </option>
               </select>
             </div>
           ) : null}
           <div className="flex justify-end gap-2 pt-4">
-            <Button type="button" variant="outline" onClick={() => setDrawerOpen(false)}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setDrawerOpen(false)}
+            >
               Cancel
             </Button>
             <Button type="submit" loading={createMutation.isPending}>
@@ -569,7 +729,11 @@ export default function OrganizationPage() {
       <Drawer
         open={locationBranch !== null}
         onClose={() => setLocationBranch(null)}
-        title={locationBranch ? `Office location · ${locationBranch.name}` : "Office location"}
+        title={
+          locationBranch
+            ? `Office location · ${locationBranch.name}`
+            : "Office location"
+        }
       >
         <form
           noValidate
@@ -585,9 +749,10 @@ export default function OrganizationPage() {
           }}
           className="space-y-4"
         >
-          <p className="text-[13px] text-[var(--karya-text-secondary)]">
-            Save the office coordinates and punch radius. Employees can punch in and punch out only
-            within this distance, unless the punch is marked work from home.
+          <p className="text-[16px] leading-6 text-[var(--karya-text-secondary)]">
+            Save the office coordinates and punch radius. Employees can punch in
+            and punch out only within this distance, unless the punch is marked
+            work from home.
           </p>
           <BranchLocationFields
             lat={lat}
@@ -599,11 +764,20 @@ export default function OrganizationPage() {
             onLng={setLng}
             onRadius={setRadiusM}
             onUseCurrentLocation={() =>
-              void fillCurrentLocation(setLat, setLng, setLocationError, setLocating)
+              void fillCurrentLocation(
+                setLat,
+                setLng,
+                setLocationError,
+                setLocating,
+              )
             }
           />
           <div className="flex justify-end gap-2 pt-4">
-            <Button type="button" variant="outline" onClick={() => setLocationBranch(null)}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setLocationBranch(null)}
+            >
               Cancel
             </Button>
             <Button type="submit" loading={locationMutation.isPending}>
@@ -616,7 +790,11 @@ export default function OrganizationPage() {
   );
 }
 
-function locationProblem(lat: string, lng: string, radiusM: string): string | null {
+function locationProblem(
+  lat: string,
+  lng: string,
+  radiusM: string,
+): string | null {
   const latN = Number(lat);
   const lngN = Number(lng);
   const radiusN = Number(radiusM);
@@ -636,10 +814,12 @@ async function fillCurrentLocation(
   setLat: (value: string) => void,
   setLng: (value: string) => void,
   setError: (value: string | null) => void,
-  setLocating: (value: boolean) => void
+  setLocating: (value: boolean) => void,
 ) {
   if (!("geolocation" in navigator)) {
-    setError("This browser cannot read the current location. Enter the coordinates manually.");
+    setError(
+      "This browser cannot read the current location. Enter the coordinates manually.",
+    );
     return;
   }
   setLocating(true);
@@ -649,12 +829,14 @@ async function fillCurrentLocation(
       navigator.geolocation.getCurrentPosition(resolve, reject, {
         enableHighAccuracy: true,
         timeout: 10000,
-      })
+      }),
     );
     setLat(pos.coords.latitude.toFixed(6));
     setLng(pos.coords.longitude.toFixed(6));
   } catch {
-    setError("Location permission was denied or timed out. Enter the coordinates manually.");
+    setError(
+      "Location permission was denied or timed out. Enter the coordinates manually.",
+    );
   } finally {
     setLocating(false);
   }
@@ -684,12 +866,17 @@ function BranchLocationFields({
   return (
     <div className="space-y-3 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] p-3">
       <div>
-        <p className="text-[13px] font-medium">Office coordinates</p>
-        <p className="text-[12px] text-[var(--karya-text-muted)]">
+        <p className="text-[16px] leading-6 font-medium">Office coordinates</p>
+        <p className="karya-caption text-[var(--karya-text-muted)]">
           Required for punch in and punch out. The default radius is 100 metres.
         </p>
       </div>
-      <Button type="button" variant="outline" loading={locating} onClick={onUseCurrentLocation}>
+      <Button
+        type="button"
+        variant="outline"
+        loading={locating}
+        onClick={onUseCurrentLocation}
+      >
         Use current location
       </Button>
       <Input
@@ -717,7 +904,7 @@ function BranchLocationFields({
         helperText="Office punches are accepted inside this distance from the saved point."
       />
       {error ? (
-        <p role="alert" className="text-[12px] text-[var(--karya-danger-fg)]">
+        <p role="alert" className="karya-caption text-[var(--karya-danger-fg)]">
           {error}
         </p>
       ) : null}

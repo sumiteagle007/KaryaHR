@@ -44,7 +44,7 @@ interface HolidayPreview {
 }
 
 const selectClass =
-  "h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[14px]";
+  "h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[16px] leading-6";
 
 export default function HolidaysPage() {
   const { token, me } = useAuth();
@@ -65,13 +65,16 @@ export default function HolidaysPage() {
   const canEdit = Boolean(me?.permissions.includes("attendance.edit"));
 
   React.useEffect(() => {
-    setOptionalOnly(new URLSearchParams(window.location.search).get("optional") === "1");
+    setOptionalOnly(
+      new URLSearchParams(window.location.search).get("optional") === "1",
+    );
   }, []);
 
   const holidaysQ = useQuery({
     queryKey: ["attendance", "holidays", me?.tenant_id, year],
     enabled: Boolean(token),
-    queryFn: () => apiFetch<HolidayItem[]>(`/attendance/holidays?year=${year}`, { token }),
+    queryFn: () =>
+      apiFetch<HolidayItem[]>(`/attendance/holidays?year=${year}`, { token }),
   });
   const branchesQ = useQuery({
     queryKey: ["org", "branches", me?.tenant_id],
@@ -85,7 +88,9 @@ export default function HolidaysPage() {
 
   const refreshHolidays = async (nextYear?: number) => {
     if (nextYear) setYear(nextYear);
-    await queryClient.invalidateQueries({ queryKey: ["attendance", "holidays"] });
+    await queryClient.invalidateQueries({
+      queryKey: ["attendance", "holidays"],
+    });
   };
 
   const createHoliday = useMutation({
@@ -107,28 +112,37 @@ export default function HolidaysPage() {
       setIsOptional(false);
       setAddOpen(false);
       await refreshHolidays(Number(created.holiday_date.slice(0, 4)));
-      pushToast({ tone: "success", title: `${created.name} added to the holiday list` });
+      pushToast({
+        tone: "success",
+        title: `${created.name} added to the holiday list`,
+      });
     },
     onError: (err) => {
       pushToast({
         tone: "error",
-        title: err instanceof ApiError ? err.message : "Could not add the holiday",
+        title:
+          err instanceof ApiError ? err.message : "Could not add the holiday",
       });
     },
   });
 
   const commitImport = useMutation({
     mutationFn: () =>
-      apiFetch<{ imported_count: number }>("/attendance/holidays/import/commit", {
-        method: "POST",
-        token,
-        body: JSON.stringify({ rows: preview?.valid_rows ?? [] }),
-      }),
+      apiFetch<{ imported_count: number }>(
+        "/attendance/holidays/import/commit",
+        {
+          method: "POST",
+          token,
+          body: JSON.stringify({ rows: preview?.valid_rows ?? [] }),
+        },
+      ),
     onSuccess: async (res) => {
       const firstDate = preview?.valid_rows[0]?.holiday_date;
       setImportOpen(false);
       setPreview(null);
-      await refreshHolidays(firstDate ? Number(firstDate.slice(0, 4)) : undefined);
+      await refreshHolidays(
+        firstDate ? Number(firstDate.slice(0, 4)) : undefined,
+      );
       pushToast({
         tone: "success",
         title: `Added ${res.imported_count} ${res.imported_count === 1 ? "holiday" : "holidays"}`,
@@ -137,26 +151,39 @@ export default function HolidaysPage() {
     onError: (err) => {
       pushToast({
         tone: "error",
-        title: err instanceof ApiError ? err.message : "Could not save the holiday list",
+        title:
+          err instanceof ApiError
+            ? err.message
+            : "Could not save the holiday list",
       });
     },
   });
 
   const downloadTemplate = async (format: "xlsx" | "csv") => {
     if (!token) return;
-    const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
-    const res = await fetch(`${base}/attendance/holidays/import/template?format=${format}`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
+    const base =
+      process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
+    const res = await fetch(
+      `${base}/attendance/holidays/import/template?format=${format}`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+      },
+    );
     if (!res.ok) {
-      pushToast({ tone: "error", title: "Could not download the holiday template" });
+      pushToast({
+        tone: "error",
+        title: "Could not download the holiday template",
+      });
       return;
     }
     const blob = await res.blob();
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = format === "csv" ? "karyahr_holiday_list.csv" : "karyahr_holiday_list.xlsx";
+    link.download =
+      format === "csv"
+        ? "karyahr_holiday_list.csv"
+        : "karyahr_holiday_list.xlsx";
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -168,7 +195,8 @@ export default function HolidaysPage() {
     setUploadName(file.name);
     const form = new FormData();
     form.append("file", file);
-    const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
+    const base =
+      process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
     try {
       const res = await fetch(`${base}/attendance/holidays/import/preview`, {
         method: "POST",
@@ -177,7 +205,10 @@ export default function HolidaysPage() {
       });
       const body = (await res.json()) as HolidayPreview & { message?: string };
       if (!res.ok) {
-        pushToast({ tone: "error", title: body.message ?? "Could not read the holiday file" });
+        pushToast({
+          tone: "error",
+          title: body.message ?? "Could not read the holiday file",
+        });
         return;
       }
       setPreview(body);
@@ -197,7 +228,10 @@ export default function HolidaysPage() {
             description={`Company and branch holidays for ${year}.`}
           />
           <div className="flex flex-wrap items-center gap-2">
-            <label className="text-[13px] font-medium" htmlFor="holiday-year">
+            <label
+              className="text-[16px] leading-6 font-medium"
+              htmlFor="holiday-year"
+            >
               Year
             </label>
             <select
@@ -214,7 +248,11 @@ export default function HolidaysPage() {
             </select>
             {canEdit && (
               <>
-                <Button type="button" variant="outline" onClick={() => setAddOpen(true)}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setAddOpen(true)}
+                >
                   <span className="inline-flex items-center gap-2">
                     <Plus className="h-4 w-4" /> Add holiday
                   </span>
@@ -231,10 +269,14 @@ export default function HolidaysPage() {
 
         <Card>
           {holidaysQ.isLoading ? (
-            <p className="text-[13px] text-[var(--karya-text-muted)]">Loading holidays…</p>
+            <p className="text-[16px] leading-6 text-[var(--karya-text-muted)]">
+              Loading holidays…
+            </p>
           ) : holidaysQ.isError ? (
-            <p className="text-[13px] text-[var(--karya-danger-fg)]">
-              {holidaysQ.error instanceof ApiError ? holidaysQ.error.message : "Could not load holidays."}
+            <p className="text-[16px] leading-6 text-[var(--karya-danger-fg)]">
+              {holidaysQ.error instanceof ApiError
+                ? holidaysQ.error.message
+                : "Could not load holidays."}
             </p>
           ) : holidays.length === 0 ? (
             <EmptyState
@@ -242,36 +284,54 @@ export default function HolidaysPage() {
               description={`No holidays have been added for ${year}.`}
             />
           ) : (
-            <div className="space-y-5">
+            <div className="space-y-6">
               {Object.entries(
-                holidays.reduce<Record<string, typeof holidays>>((groups, holiday) => {
-                  const month = new Intl.DateTimeFormat("en-IN", {
-                    month: "long",
-                    year: "numeric",
-                    timeZone: "Asia/Kolkata",
-                  }).format(new Date(`${holiday.holiday_date}T00:00:00+05:30`));
-                  groups[month] = [...(groups[month] ?? []), holiday];
-                  return groups;
-                }, {})
+                holidays.reduce<Record<string, typeof holidays>>(
+                  (groups, holiday) => {
+                    const month = new Intl.DateTimeFormat("en-IN", {
+                      month: "long",
+                      year: "numeric",
+                      timeZone: "Asia/Kolkata",
+                    }).format(
+                      new Date(`${holiday.holiday_date}T00:00:00+05:30`),
+                    );
+                    groups[month] = [...(groups[month] ?? []), holiday];
+                    return groups;
+                  },
+                  {},
+                ),
               ).map(([month, items]) => (
                 <section key={month}>
                   <h2 className="karya-section-title">{month}</h2>
                   <ul className="mt-2 divide-y divide-[var(--karya-border-default)]">
                     {items.map((holiday) => {
-                      const upcoming = holiday.holiday_date >= new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+                      const upcoming =
+                        holiday.holiday_date >=
+                        new Intl.DateTimeFormat("en-CA", {
+                          timeZone: "Asia/Kolkata",
+                        }).format(new Date());
                       return (
-                        <li key={holiday.id} className="flex items-center justify-between gap-3 py-3">
+                        <li
+                          key={holiday.id}
+                          className="flex items-center justify-between gap-3 py-3"
+                        >
                           <div>
-                            <p className="text-[14px] font-medium">{holiday.name}</p>
-                            <p className="text-[12px] text-[var(--karya-text-secondary)]">
+                            <p className="text-[16px] leading-6 font-medium">
+                              {holiday.name}
+                            </p>
+                            <p className="karya-caption text-[var(--karya-text-secondary)]">
                               {holiday.holiday_date}
                               {" · "}
                               {holiday.branch_name ?? "All branches"}
                             </p>
                           </div>
                           <div className="flex gap-2">
-                            {upcoming && <StatusBadge tone="info">Upcoming</StatusBadge>}
-                            <StatusBadge tone={holiday.is_optional ? "warning" : "neutral"}>
+                            {upcoming && (
+                              <StatusBadge tone="info">Upcoming</StatusBadge>
+                            )}
+                            <StatusBadge
+                              tone={holiday.is_optional ? "warning" : "neutral"}
+                            >
                               {holiday.is_optional ? "Optional" : "Mandatory"}
                             </StatusBadge>
                           </div>
@@ -315,8 +375,11 @@ export default function HolidaysPage() {
             onChange={(event) => setHolidayName(event.target.value)}
             placeholder="Republic Day"
           />
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="holiday-branch" className="text-[13px] font-medium">
+          <div className="flex flex-col gap-2">
+            <label
+              htmlFor="holiday-branch"
+              className="text-[16px] leading-6 font-medium"
+            >
               Branch
             </label>
             <select
@@ -333,7 +396,7 @@ export default function HolidaysPage() {
               ))}
             </select>
           </div>
-          <label className="flex items-center gap-2 text-[13px]">
+          <label className="flex items-center gap-2 text-[16px] leading-6">
             <input
               type="checkbox"
               checked={isOptional}
@@ -342,7 +405,11 @@ export default function HolidaysPage() {
             Optional holiday
           </label>
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" onClick={() => setAddOpen(false)}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setAddOpen(false)}
+            >
               Cancel
             </Button>
             <Button type="submit" loading={createHoliday.isPending}>
@@ -365,20 +432,29 @@ export default function HolidaysPage() {
       >
         <div className="space-y-4">
           <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" onClick={() => void downloadTemplate("xlsx")}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void downloadTemplate("xlsx")}
+            >
               <span className="inline-flex items-center gap-2">
                 <Download className="h-4 w-4" /> Excel template
               </span>
             </Button>
-            <Button type="button" variant="outline" onClick={() => void downloadTemplate("csv")}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void downloadTemplate("csv")}
+            >
               <span className="inline-flex items-center gap-2">
                 <Download className="h-4 w-4" /> CSV template
               </span>
             </Button>
           </div>
-          <p className="text-[13px] text-[var(--karya-text-secondary)]">
-            Use columns holiday_date, name, branch_name, and is_optional. Leave branch_name blank
-            for every office. Match branch_name to a branch already created under Organization.
+          <p className="text-[16px] leading-6 text-[var(--karya-text-secondary)]">
+            Use columns holiday_date, name, branch_name, and is_optional. Leave
+            branch_name blank for every office. Match branch_name to a branch
+            already created under Organization.
           </p>
           <input
             type="file"
@@ -390,22 +466,32 @@ export default function HolidaysPage() {
               if (file) void uploadFile(file);
               event.currentTarget.value = "";
             }}
-            className="block w-full rounded-[var(--karya-radius-sm)] border border-dashed border-[var(--karya-border-strong)] p-4 text-[13px]"
+            className="block w-full rounded-[var(--karya-radius-sm)] border border-dashed border-[var(--karya-border-strong)] p-4 text-[16px] leading-6"
           />
           {uploadName && (
-            <p className="text-[13px] text-[var(--karya-text-secondary)]">Selected file: {uploadName}</p>
+            <p className="text-[16px] leading-6 text-[var(--karya-text-secondary)]">
+              Selected file: {uploadName}
+            </p>
           )}
-          {uploading && <p className="text-[13px] text-[var(--karya-text-muted)]">Checking the file…</p>}
+          {uploading && (
+            <p className="text-[16px] leading-6 text-[var(--karya-text-muted)]">
+              Checking the file…
+            </p>
+          )}
           {preview && (
             <div className="space-y-3">
-              <div className="flex gap-3 text-[13px]">
-                <StatusBadge tone="success">Ready: {preview.valid_count}</StatusBadge>
-                <StatusBadge tone={preview.error_count > 0 ? "danger" : "neutral"}>
+              <div className="flex gap-3 text-[16px] leading-6">
+                <StatusBadge tone="success">
+                  Ready: {preview.valid_count}
+                </StatusBadge>
+                <StatusBadge
+                  tone={preview.error_count > 0 ? "danger" : "neutral"}
+                >
                   Errors: {preview.error_count}
                 </StatusBadge>
               </div>
               {preview.errors.length > 0 && (
-                <ul className="max-h-48 space-y-1 overflow-y-auto rounded bg-[var(--karya-danger-bg)] p-3 text-[12px] text-[var(--karya-danger-fg)]">
+                <ul className="max-h-48 space-y-1 overflow-y-auto rounded bg-[var(--karya-danger-bg)] p-3 karya-caption text-[var(--karya-danger-fg)]">
                   {preview.errors.map((error, index) => (
                     <li key={`${error.row_number}-${error.field}-${index}`}>
                       Row {error.row_number} ({error.field}): {error.message}
@@ -416,11 +502,14 @@ export default function HolidaysPage() {
               <div className="flex justify-end">
                 <Button
                   type="button"
-                  disabled={preview.valid_count === 0 || preview.error_count > 0}
+                  disabled={
+                    preview.valid_count === 0 || preview.error_count > 0
+                  }
                   loading={commitImport.isPending}
                   onClick={() => commitImport.mutate()}
                 >
-                  Save {preview.valid_count} {preview.valid_count === 1 ? "holiday" : "holidays"}
+                  Save {preview.valid_count}{" "}
+                  {preview.valid_count === 1 ? "holiday" : "holidays"}
                 </Button>
               </div>
             </div>

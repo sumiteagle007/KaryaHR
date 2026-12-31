@@ -67,7 +67,12 @@ interface EmployeeDetail {
   } | null;
   job_history: JobHistory[];
   compensation_history: CompHistory[] | null;
-  documents: { id: string; doc_type: string; file_name: string; scan_status: string }[];
+  documents: {
+    id: string;
+    doc_type: string;
+    file_name: string;
+    scan_status: string;
+  }[];
 }
 
 export default function Employee360Page() {
@@ -84,7 +89,9 @@ export default function Employee360Page() {
 
   const [accessDrawer, setAccessDrawer] = React.useState(false);
   const [accessPassword, setAccessPassword] = React.useState("");
-  const [selectedRoles, setSelectedRoles] = React.useState<string[]>(["employee"]);
+  const [selectedRoles, setSelectedRoles] = React.useState<string[]>([
+    "employee",
+  ]);
   const [editOpen, setEditOpen] = React.useState(false);
   const [editCode, setEditCode] = React.useState("");
   const [editManagerId, setEditManagerId] = React.useState("");
@@ -93,22 +100,33 @@ export default function Employee360Page() {
 
   const canEditManager = Boolean(
     me?.role_codes.some((role) =>
-      ["company_owner", "company_admin", "dept_head", "hr_head", "hr_executive"].includes(role)
-    )
+      [
+        "company_owner",
+        "company_admin",
+        "dept_head",
+        "hr_head",
+        "hr_executive",
+      ].includes(role),
+    ),
   );
   const managersQ = useQuery({
     queryKey: ["employees", "picker", me?.tenant_id],
     enabled: Boolean(token && editOpen && canEditManager),
     queryFn: () =>
-      apiFetch<{ id: string; emp_code: string; first_name: string; last_name: string }[]>(
-        "/employees/picker?active_only=true",
-        { token }
-      ),
+      apiFetch<
+        {
+          id: string;
+          emp_code: string;
+          first_name: string;
+          last_name: string;
+        }[]
+      >("/employees/picker?active_only=true", { token }),
   });
   const shiftsQ = useQuery({
     queryKey: ["attendance", "shifts", me?.tenant_id],
     enabled: Boolean(token && editOpen && canEditManager),
-    queryFn: () => apiFetch<{ id: string; name: string }[]>("/attendance/shifts", { token }),
+    queryFn: () =>
+      apiFetch<{ id: string; name: string }[]>("/attendance/shifts", { token }),
   });
   const saveEdit = useMutation({
     mutationFn: () =>
@@ -119,13 +137,18 @@ export default function Employee360Page() {
           emp_code: editCode,
           ...(canEditManager ? { manager_id: editManagerId || null } : {}),
           ...(canEditManager && editShiftId
-            ? { shift_id: editShiftId, shift_effective_from: editShiftFrom || undefined }
+            ? {
+                shift_id: editShiftId,
+                shift_effective_from: editShiftFrom || undefined,
+              }
             : {}),
         }),
       }),
     onSuccess: () => {
       setEditOpen(false);
-      void queryClient.invalidateQueries({ queryKey: ["employees", "detail", params.id] });
+      void queryClient.invalidateQueries({
+        queryKey: ["employees", "detail", params.id],
+      });
       pushToast({ tone: "success", title: "Employee updated" });
     },
     onError: (err) => {
@@ -140,14 +163,18 @@ export default function Employee360Page() {
   const detailQ = useQuery({
     queryKey: ["employees", "detail", params.id],
     enabled: Boolean(token && params.id),
-    queryFn: () => apiFetch<EmployeeDetail>(`/employees/${params.id}`, { token }),
+    queryFn: () =>
+      apiFetch<EmployeeDetail>(`/employees/${params.id}`, { token }),
   });
   const canManageAccess = Boolean(
-    me?.permissions.includes("emp.create") || me?.permissions.includes("roles.edit")
+    me?.permissions.includes("emp.create") ||
+    me?.permissions.includes("roles.edit"),
   );
   const rolesQ = useQuery({
     queryKey: ["builders", "roles", me?.tenant_id],
-    enabled: Boolean(token && canManageAccess && me?.permissions.includes("roles.view")),
+    enabled: Boolean(
+      token && canManageAccess && me?.permissions.includes("roles.view"),
+    ),
     queryFn: () => apiFetch<AssignableRole[]>("/builders/roles", { token }),
   });
   const assignableRoles = assignableWorkspaceRoles(rolesQ.data, me?.role_codes);
@@ -166,7 +193,9 @@ export default function Employee360Page() {
       }),
     onSuccess: () => {
       setRevDrawer(false);
-      void queryClient.invalidateQueries({ queryKey: ["employees", "detail", params.id] });
+      void queryClient.invalidateQueries({
+        queryKey: ["employees", "detail", params.id],
+      });
       pushToast({ tone: "success", title: "Salary revision recorded" });
     },
     onError: (err) => {
@@ -189,18 +218,24 @@ export default function Employee360Page() {
             new Set([
               "employee",
               ...selectedRoles.filter((code) => code !== "company_owner"),
-              ...preservedAssignedRoles(detailQ.data?.assigned_roles, me?.role_codes).filter(
-                (code) => code !== "company_owner"
-              ),
-            ])
+              ...preservedAssignedRoles(
+                detailQ.data?.assigned_roles,
+                me?.role_codes,
+              ).filter((code) => code !== "company_owner"),
+            ]),
           ),
         }),
       }),
     onSuccess: () => {
       setAccessDrawer(false);
       setAccessPassword("");
-      void queryClient.invalidateQueries({ queryKey: ["employees", "detail", params.id] });
-      pushToast({ tone: "success", title: "Workspace login & RBAC role updated" });
+      void queryClient.invalidateQueries({
+        queryKey: ["employees", "detail", params.id],
+      });
+      pushToast({
+        tone: "success",
+        title: "Workspace login & RBAC role updated",
+      });
     },
     onError: (err) => {
       pushToast({
@@ -234,7 +269,7 @@ export default function Employee360Page() {
       <AppShell>
         <div className="rounded-[var(--karya-radius-md)] border border-[var(--karya-border-default)] p-6">
           <h1 className="text-[20px] font-semibold">{title}</h1>
-          <p className="mt-2 text-[13px] text-[var(--karya-text-secondary)]">
+          <p className="mt-2 text-[16px] leading-6 text-[var(--karya-text-secondary)]">
             {detailQ.error instanceof ApiError
               ? detailQ.error.message
               : "The employee profile could not be loaded."}
@@ -246,32 +281,44 @@ export default function Employee360Page() {
 
   const emp = detailQ.data;
   const canViewComp = emp.compensation_history !== null;
-  const canCreateComp = Boolean(me?.permissions.includes("emp.compensation.create"));
+  const canCreateComp = Boolean(
+    me?.permissions.includes("emp.compensation.create"),
+  );
 
   const tabs = [
     { id: "overview", label: "Overview & Job" },
-    ...(canViewComp ? [{ id: "compensation", label: "Compensation", count: emp.compensation_history?.length }] : []),
+    ...(canViewComp
+      ? [
+          {
+            id: "compensation",
+            label: "Compensation",
+            count: emp.compensation_history?.length,
+          },
+        ]
+      : []),
     { id: "documents", label: "Documents", count: emp.documents.length },
     { id: "history", label: "Job History", count: emp.job_history.length },
   ];
 
   return (
     <AppShell>
-      <div className="space-y-5">
+      <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2.5">
-              <h1 className="text-[24px] font-semibold tracking-tight">
+            <div className="flex items-center gap-3">
+              <h1 className="karya-page-title font-semibold tracking-tight">
                 {emp.first_name} {emp.last_name}
               </h1>
-              <span className="rounded bg-[var(--karya-bg-subtle)] px-2 py-0.5 font-mono text-[12px]">
+              <span className="rounded bg-[var(--karya-bg-subtle)] px-2 py-0.5 font-mono karya-caption">
                 {emp.emp_code}
               </span>
-              <StatusBadge tone={emp.status === "active" ? "success" : "warning"}>
+              <StatusBadge
+                tone={emp.status === "active" ? "success" : "warning"}
+              >
                 {formatLabel(emp.status)}
               </StatusBadge>
             </div>
-            <p className="mt-1 text-[13px] text-[var(--karya-text-secondary)]">
+            <p className="mt-1 text-[16px] leading-6 text-[var(--karya-text-secondary)]">
               {emp.work_email} • Joined {emp.doj} •{" "}
               {emp.membership_id
                 ? `Roles: ${(emp.assigned_roles || []).map((role) => formatLabel(role)).join(", ") || "Employee"}`
@@ -298,7 +345,7 @@ export default function Employee360Page() {
                 variant="outline"
                 onClick={() => {
                   const current = Array.from(
-                    new Set(["employee", ...(emp.assigned_roles || [])])
+                    new Set(["employee", ...(emp.assigned_roles || [])]),
                   );
                   setSelectedRoles(current);
                   setAccessDrawer(true);
@@ -321,49 +368,75 @@ export default function Employee360Page() {
           <div className="grid gap-4 md:grid-cols-2">
             <Card>
               <h2 className="text-[16px] font-semibold">Employment Details</h2>
-              <dl className="mt-3 space-y-2 text-[13px]">
+              <dl className="mt-3 space-y-2 text-[16px] leading-6">
                 <div className="flex justify-between">
-                  <dt className="text-[var(--karya-text-secondary)]">Employee Code</dt>
+                  <dt className="text-[var(--karya-text-secondary)]">
+                    Employee Code
+                  </dt>
                   <dd className="font-mono font-medium">{emp.emp_code}</dd>
                 </div>
                 <div className="flex justify-between gap-3">
-                  <dt className="text-[var(--karya-text-secondary)]">Reporting Manager</dt>
-                  <dd className="text-right font-medium">{emp.manager_name ?? "Not assigned"}</dd>
+                  <dt className="text-[var(--karya-text-secondary)]">
+                    Reporting Manager
+                  </dt>
+                  <dd className="text-right font-medium">
+                    {emp.manager_name ?? "Not assigned"}
+                  </dd>
                 </div>
                 <div className="flex justify-between gap-3">
-                  <dt className="text-[var(--karya-text-secondary)]">Default Shift</dt>
-                  <dd className="text-right font-medium">{emp.shift_name ?? "Policy / unassigned"}</dd>
+                  <dt className="text-[var(--karya-text-secondary)]">
+                    Default Shift
+                  </dt>
+                  <dd className="text-right font-medium">
+                    {emp.shift_name ?? "Policy / unassigned"}
+                  </dd>
                 </div>
                 {emp.manager_needs_reassignment && (
-                  <p className="rounded bg-[var(--karya-warning-bg)] px-2 py-1 text-[12px] text-[var(--karya-warning-fg)]">
+                  <p className="rounded bg-[var(--karya-warning-bg)] px-2 py-1 karya-caption text-[var(--karya-warning-fg)]">
                     Reporting manager is inactive. Reassign this employee.
                   </p>
                 )}
                 <div className="flex justify-between">
-                  <dt className="text-[var(--karya-text-secondary)]">Employment Type</dt>
-                  <dd className="font-medium capitalize">{emp.employment_type.replace("_", " ")}</dd>
+                  <dt className="text-[var(--karya-text-secondary)]">
+                    Employment Type
+                  </dt>
+                  <dd className="font-medium capitalize">
+                    {emp.employment_type.replace("_", " ")}
+                  </dd>
                 </div>
                 <div className="flex justify-between">
-                  <dt className="text-[var(--karya-text-secondary)]">Date of Joining</dt>
+                  <dt className="text-[var(--karya-text-secondary)]">
+                    Date of Joining
+                  </dt>
                   <dd className="tabular-nums font-medium">{emp.doj}</dd>
                 </div>
                 <div className="flex justify-between">
-                  <dt className="text-[var(--karya-text-secondary)]">Probation Ends</dt>
-                  <dd className="tabular-nums font-medium">{emp.probation_end_date ?? "Confirmed / N/A"}</dd>
+                  <dt className="text-[var(--karya-text-secondary)]">
+                    Probation Ends
+                  </dt>
+                  <dd className="tabular-nums font-medium">
+                    {emp.probation_end_date ?? "Confirmed / N/A"}
+                  </dd>
                 </div>
               </dl>
             </Card>
 
             {emp.sensitive_data && (
               <Card>
-                <h2 className="text-[16px] font-semibold">Statutory &amp; Bank Vault</h2>
-                <dl className="mt-3 space-y-2 text-[13px]">
+                <h2 className="text-[16px] font-semibold">
+                  Statutory &amp; Bank Vault
+                </h2>
+                <dl className="mt-3 space-y-2 text-[16px] leading-6">
                   <div className="flex justify-between">
                     <dt className="text-[var(--karya-text-secondary)]">PAN</dt>
-                    <dd className="font-mono">{emp.sensitive_data.pan ?? "—"}</dd>
+                    <dd className="font-mono">
+                      {emp.sensitive_data.pan ?? "—"}
+                    </dd>
                   </div>
                   <div className="flex justify-between">
-                    <dt className="text-[var(--karya-text-secondary)]">Aadhaar (Masked)</dt>
+                    <dt className="text-[var(--karya-text-secondary)]">
+                      Aadhaar (Masked)
+                    </dt>
                     <dd className="font-mono">
                       {emp.sensitive_data.aadhaar_last4
                         ? `XXXX-XXXX-${emp.sensitive_data.aadhaar_last4}`
@@ -371,8 +444,12 @@ export default function Employee360Page() {
                     </dd>
                   </div>
                   <div className="flex justify-between">
-                    <dt className="text-[var(--karya-text-secondary)]">Bank Account</dt>
-                    <dd className="font-mono">{emp.sensitive_data.bank_account_masked ?? "—"}</dd>
+                    <dt className="text-[var(--karya-text-secondary)]">
+                      Bank Account
+                    </dt>
+                    <dd className="font-mono">
+                      {emp.sensitive_data.bank_account_masked ?? "—"}
+                    </dd>
                   </div>
                 </dl>
               </Card>
@@ -382,19 +459,24 @@ export default function Employee360Page() {
 
         {tab === "compensation" && emp.compensation_history && (
           <Card>
-            <h2 className="text-[16px] font-semibold">Effective-Dated Compensation Timeline</h2>
-            <ul className="mt-4 divide-y divide-[var(--karya-border-default)] text-[13px]">
+            <h2 className="text-[16px] font-semibold">
+              Effective-Dated Compensation Timeline
+            </h2>
+            <ul className="mt-4 divide-y divide-[var(--karya-border-default)] text-[16px] leading-6">
               {emp.compensation_history.map((c) => (
-                <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
+                <li
+                  key={c.id}
+                  className="flex flex-wrap items-center justify-between gap-2 py-3"
+                >
                   <div>
                     <p className="font-medium">{c.revision_reason}</p>
-                    <p className="text-[12px] text-[var(--karya-text-secondary)]">
+                    <p className="karya-caption text-[var(--karya-text-secondary)]">
                       {c.effective_from} → {c.effective_to ?? "Present"}
                     </p>
                   </div>
                   <div className="text-right tabular-nums">
                     <p className="font-semibold">₹{c.annual_ctc} / yr</p>
-                    <p className="text-[12px] text-[var(--karya-text-muted)]">
+                    <p className="karya-caption text-[var(--karya-text-muted)]">
                       Gross ₹{c.monthly_gross} / mo
                     </p>
                   </div>
@@ -406,17 +488,24 @@ export default function Employee360Page() {
 
         {tab === "documents" && (
           <Card>
-            <h2 className="text-[16px] font-semibold">Document Vault (RBAC Scoped)</h2>
+            <h2 className="text-[16px] font-semibold">
+              Document Vault (RBAC Scoped)
+            </h2>
             {emp.documents.length === 0 ? (
-              <p className="mt-3 text-[13px] text-[var(--karya-text-muted)]">
+              <p className="mt-3 text-[16px] leading-6 text-[var(--karya-text-muted)]">
                 No accessible documents on record.
               </p>
             ) : (
-              <ul className="mt-3 divide-y divide-[var(--karya-border-default)] text-[13px]">
+              <ul className="mt-3 divide-y divide-[var(--karya-border-default)] text-[16px] leading-6">
                 {emp.documents.map((d) => (
-                  <li key={d.id} className="flex items-center justify-between py-2.5">
+                  <li
+                    key={d.id}
+                    className="flex items-center justify-between py-3"
+                  >
                     <span>{d.file_name}</span>
-                    <StatusBadge tone={d.scan_status === "clean" ? "success" : "warning"}>
+                    <StatusBadge
+                      tone={d.scan_status === "clean" ? "success" : "warning"}
+                    >
                       {formatLabel(d.scan_status)}
                     </StatusBadge>
                   </li>
@@ -429,10 +518,12 @@ export default function Employee360Page() {
         {tab === "history" && (
           <Card>
             <h2 className="text-[16px] font-semibold">Job History</h2>
-            <ul className="mt-3 divide-y divide-[var(--karya-border-default)] text-[13px]">
+            <ul className="mt-3 divide-y divide-[var(--karya-border-default)] text-[16px] leading-6">
               {emp.job_history.map((j) => (
-                <li key={j.id} className="flex justify-between py-2.5">
-                  <span className="capitalize font-medium">{j.change_reason.replace("_", " ")}</span>
+                <li key={j.id} className="flex justify-between py-3">
+                  <span className="capitalize font-medium">
+                    {j.change_reason.replace("_", " ")}
+                  </span>
                   <span className="tabular-nums text-[var(--karya-text-secondary)]">
                     {j.effective_from} → {j.effective_to ?? "Present"}
                   </span>
@@ -443,7 +534,11 @@ export default function Employee360Page() {
         )}
       </div>
 
-      <Drawer open={editOpen} onClose={() => setEditOpen(false)} title="Edit Employee">
+      <Drawer
+        open={editOpen}
+        onClose={() => setEditOpen(false)}
+        title="Edit Employee"
+      >
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -451,7 +546,12 @@ export default function Employee360Page() {
           }}
           className="space-y-4"
         >
-          <Input label="Employee Code" required value={editCode} onChange={(e) => setEditCode(e.target.value)} />
+          <Input
+            label="Employee Code"
+            required
+            value={editCode}
+            onChange={(e) => setEditCode(e.target.value)}
+          />
           {canEditManager ? (
             <SearchableSelect
               label="Reporting Manager"
@@ -466,21 +566,24 @@ export default function Employee360Page() {
               onChange={setEditManagerId}
             />
           ) : (
-            <p className="text-[13px] text-[var(--karya-text-secondary)]">
+            <p className="text-[16px] leading-6 text-[var(--karya-text-secondary)]">
               Reporting manager: {emp.manager_name ?? "Not assigned"}
             </p>
           )}
           {canEditManager && (
             <>
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="edit-shift" className="text-[13px] font-medium">
+              <div className="flex flex-col gap-2">
+                <label
+                  htmlFor="edit-shift"
+                  className="text-[16px] leading-6 font-medium"
+                >
                   Default Shift
                 </label>
                 <select
                   id="edit-shift"
                   value={editShiftId}
                   onChange={(e) => setEditShiftId(e.target.value)}
-                  className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] px-2 text-[13px]"
+                  className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] px-2 text-[16px] leading-6"
                 >
                   <option value="">Keep current / policy shift</option>
                   {(shiftsQ.data ?? []).map((shift) => (
@@ -499,13 +602,21 @@ export default function Employee360Page() {
             </>
           )}
           <div className="flex justify-end gap-2 pt-3">
-            <Button variant="outline" onClick={() => setEditOpen(false)}>Cancel</Button>
-            <Button type="submit" loading={saveEdit.isPending}>Save</Button>
+            <Button variant="outline" onClick={() => setEditOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={saveEdit.isPending}>
+              Save
+            </Button>
           </div>
         </form>
       </Drawer>
 
-      <Drawer open={revDrawer} onClose={() => setRevDrawer(false)} title="Record Salary Revision">
+      <Drawer
+        open={revDrawer}
+        onClose={() => setRevDrawer(false)}
+        title="Record Salary Revision"
+      >
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -535,8 +646,12 @@ export default function Employee360Page() {
             onChange={(e) => setRevReason(e.target.value)}
           />
           <div className="flex justify-end gap-2 pt-3">
-            <Button variant="outline" onClick={() => setRevDrawer(false)}>Cancel</Button>
-            <Button type="submit" loading={reviseComp.isPending}>Save Revision</Button>
+            <Button variant="outline" onClick={() => setRevDrawer(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={reviseComp.isPending}>
+              Save Revision
+            </Button>
           </div>
         </form>
       </Drawer>
@@ -554,7 +669,11 @@ export default function Employee360Page() {
           className="space-y-4"
         >
           <Input
-            label={emp.membership_id ? "Reset Password (Optional)" : "Initial Login Password"}
+            label={
+              emp.membership_id
+                ? "Reset Password (Optional)"
+                : "Initial Login Password"
+            }
             type="password"
             required={!emp.membership_id}
             minLength={12}
@@ -569,16 +688,22 @@ export default function Employee360Page() {
           <WorkspaceRoleChecklist
             roles={assignableRoles}
             selected={selectedRoles}
-            locked={(emp.assigned_roles || []).includes("company_owner") ? ["company_owner"] : []}
+            locked={
+              (emp.assigned_roles || []).includes("company_owner")
+                ? ["company_owner"]
+                : []
+            }
             onChange={setSelectedRoles}
           />
           {(emp.assigned_roles || []).includes("company_owner") && (
-            <p className="text-[12px] text-[var(--karya-text-muted)]">
+            <p className="karya-caption text-[var(--karya-text-muted)]">
               Company Owner stays assigned and cannot be added or removed here.
             </p>
           )}
           <div className="flex justify-end gap-2 pt-3">
-            <Button variant="outline" onClick={() => setAccessDrawer(false)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setAccessDrawer(false)}>
+              Cancel
+            </Button>
             <Button type="submit" loading={provisionAccessMut.isPending}>
               Save Access
             </Button>

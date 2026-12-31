@@ -17,24 +17,30 @@ export function LoginChooser({
           <div className="flex justify-center">
             <KaryaLogo href="/" priority className="h-12" />
           </div>
-          <h1 className="mt-4 text-[24px] font-semibold tracking-tight text-[var(--karya-text-primary)]">
+          <h1 className="karya-page-title mt-4 text-[var(--karya-text-primary)]">
             {heading}
           </h1>
-          <p className="mt-1 text-[14px] text-[var(--karya-text-secondary)]">{description}</p>
+          <p className="mt-2 text-[16px] leading-6 text-[var(--karya-text-secondary)]">
+            {description}
+          </p>
         </div>
 
         <div className="grid gap-3">
           <Link href="/login/platform" className="block">
-            <Card className="transition hover:border-[var(--karya-brand)]">
+            <Card className="transition-[border-color,background-color] duration-[180ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] hover:border-[var(--karya-brand)]">
               <div className="flex items-start gap-3">
-                <span className="mt-0.5 flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--karya-brand-soft)] text-[var(--karya-brand)]">
-                  <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+                <span className="mt-1 flex h-10 w-10 items-center justify-center rounded-[var(--karya-radius-sm)] bg-[var(--karya-brand-soft)] text-[var(--karya-brand)]">
+                  <ShieldCheck
+                    className="h-5 w-5"
+                    strokeWidth={1.5}
+                    aria-hidden="true"
+                  />
                 </span>
                 <div>
-                  <p className="text-[16px] font-semibold text-[var(--karya-text-primary)]">
+                  <p className="text-[16px] leading-6 font-semibold text-[var(--karya-text-primary)]">
                     Platform owner login
                   </p>
-                  <p className="mt-1 text-[13px] text-[var(--karya-text-secondary)]">
+                  <p className="mt-1 text-[16px] leading-6 text-[var(--karya-text-secondary)]">
                     Open the Platform Console. No workspace slug is required.
                   </p>
                 </div>
@@ -42,16 +48,20 @@ export function LoginChooser({
             </Card>
           </Link>
           <Link href="/login/employee" className="block">
-            <Card className="transition hover:border-[var(--karya-brand)]">
+            <Card className="transition-[border-color,background-color] duration-[180ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] hover:border-[var(--karya-brand)]">
               <div className="flex items-start gap-3">
-                <span className="mt-0.5 flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--karya-brand-soft)] text-[var(--karya-brand)]">
-                  <Building2 className="h-5 w-5" aria-hidden="true" />
+                <span className="mt-1 flex h-10 w-10 items-center justify-center rounded-[var(--karya-radius-sm)] bg-[var(--karya-brand-soft)] text-[var(--karya-brand)]">
+                  <Building2
+                    className="h-5 w-5"
+                    strokeWidth={1.5}
+                    aria-hidden="true"
+                  />
                 </span>
                 <div>
-                  <p className="text-[16px] font-semibold text-[var(--karya-text-primary)]">
+                  <p className="text-[16px] leading-6 font-semibold text-[var(--karya-text-primary)]">
                     Employee login
                   </p>
-                  <p className="mt-1 text-[13px] text-[var(--karya-text-secondary)]">
+                  <p className="mt-1 text-[16px] leading-6 text-[var(--karya-text-secondary)]">
                     Sign in to a company workspace. Workspace slug is required.
                   </p>
                 </div>

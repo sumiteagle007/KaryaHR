@@ -83,17 +83,22 @@ export default function ShiftsPage() {
   const assignmentsQ = useQuery({
     queryKey: ["attendance", "shift-assignments", me?.tenant_id],
     enabled: Boolean(token),
-    queryFn: () => apiFetch<AssignmentItem[]>("/attendance/shift-assignments", { token }),
+    queryFn: () =>
+      apiFetch<AssignmentItem[]>("/attendance/shift-assignments", { token }),
   });
   const rosterQ = useQuery({
     queryKey: ["onboarding", "shift-rosters", me?.tenant_id],
     enabled: Boolean(token),
-    queryFn: () => apiFetch<RosterItem[]>("/onboarding/shift-rosters", { token }),
+    queryFn: () =>
+      apiFetch<RosterItem[]>("/onboarding/shift-rosters", { token }),
   });
   const employeesQ = useQuery({
     queryKey: ["employees", "picker", me?.tenant_id],
     enabled: Boolean(token && canEdit),
-    queryFn: () => apiFetch<EmployeeOption[]>("/employees/picker?active_only=true", { token }),
+    queryFn: () =>
+      apiFetch<EmployeeOption[]>("/employees/picker?active_only=true", {
+        token,
+      }),
   });
 
   const employeeLabel = React.useMemo(() => {
@@ -124,7 +129,9 @@ export default function ShiftsPage() {
     onSuccess: () => {
       setAddOpen(false);
       setName("");
-      void queryClient.invalidateQueries({ queryKey: ["attendance", "shifts"] });
+      void queryClient.invalidateQueries({
+        queryKey: ["attendance", "shifts"],
+      });
       pushToast({ tone: "success", title: "Shift saved" });
     },
     onError: (err) => {
@@ -148,7 +155,9 @@ export default function ShiftsPage() {
         }),
       }),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["attendance", "shift-assignments"] });
+      void queryClient.invalidateQueries({
+        queryKey: ["attendance", "shift-assignments"],
+      });
       pushToast({ tone: "success", title: "Shift assigned" });
     },
     onError: (err) => {
@@ -177,7 +186,9 @@ export default function ShiftsPage() {
         }),
       }),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["onboarding", "shift-rosters"] });
+      void queryClient.invalidateQueries({
+        queryKey: ["onboarding", "shift-rosters"],
+      });
       pushToast({ tone: "success", title: "Roster day saved" });
     },
     onError: (err) => {
@@ -190,11 +201,18 @@ export default function ShiftsPage() {
   });
 
   const shiftColumns: DataColumn<ShiftItem>[] = [
-    { key: "name", header: "Shift", sortable: true, sortValue: (r) => r.name, render: (r) => r.name },
+    {
+      key: "name",
+      header: "Shift",
+      sortable: true,
+      sortValue: (r) => r.name,
+      render: (r) => r.name,
+    },
     {
       key: "hours",
       header: "Hours",
-      render: (r) => `${formatClock(r.start_time)} – ${formatClock(r.end_time)}`,
+      render: (r) =>
+        `${formatClock(r.start_time)} – ${formatClock(r.end_time)}`,
     },
     {
       key: "cross",
@@ -213,13 +231,14 @@ export default function ShiftsPage() {
     {
       key: "window",
       header: "Punch window",
-      render: (r) => `${r.early_in_mins} min early / ${r.late_out_mins} min late`,
+      render: (r) =>
+        `${r.early_in_mins} min early / ${r.late_out_mins} min late`,
     },
   ];
 
   return (
     <AppShell>
-      <div className="space-y-5">
+      <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <PageHeader
             title="Shifts & Rosters"
@@ -278,8 +297,11 @@ export default function ShiftsPage() {
                     }))}
                     onChange={setAssignEmployeeId}
                   />
-                  <div className="flex flex-col gap-1.5">
-                    <label htmlFor="assign-shift" className="text-[13px] font-medium">
+                  <div className="flex flex-col gap-2">
+                    <label
+                      htmlFor="assign-shift"
+                      className="text-[16px] leading-6 font-medium"
+                    >
                       Shift
                     </label>
                     <select
@@ -287,7 +309,7 @@ export default function ShiftsPage() {
                       required
                       value={assignShiftId}
                       onChange={(e) => setAssignShiftId(e.target.value)}
-                      className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] px-2 text-[13px]"
+                      className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] px-2 text-[16px] leading-6"
                     >
                       <option value="">Select shift</option>
                       {(shiftsQ.data ?? []).map((shift) => (
@@ -317,14 +339,20 @@ export default function ShiftsPage() {
                 {
                   key: "employee",
                   header: "Employee",
-                  render: (r: AssignmentItem) => employeeLabel.get(r.employee_id) ?? r.employee_id,
+                  render: (r: AssignmentItem) =>
+                    employeeLabel.get(r.employee_id) ?? r.employee_id,
                 },
                 {
                   key: "shift",
                   header: "Shift",
-                  render: (r: AssignmentItem) => r.shift_name ?? shiftLabel.get(r.shift_id) ?? r.shift_id,
+                  render: (r: AssignmentItem) =>
+                    r.shift_name ?? shiftLabel.get(r.shift_id) ?? r.shift_id,
                 },
-                { key: "from", header: "From", render: (r: AssignmentItem) => r.effective_from },
+                {
+                  key: "from",
+                  header: "From",
+                  render: (r: AssignmentItem) => r.effective_from,
+                },
                 {
                   key: "to",
                   header: "To",
@@ -362,8 +390,11 @@ export default function ShiftsPage() {
                     }))}
                     onChange={setRosterEmployeeId}
                   />
-                  <div className="flex flex-col gap-1.5">
-                    <label htmlFor="roster-shift" className="text-[13px] font-medium">
+                  <div className="flex flex-col gap-2">
+                    <label
+                      htmlFor="roster-shift"
+                      className="text-[16px] leading-6 font-medium"
+                    >
                       Shift
                     </label>
                     <select
@@ -371,7 +402,7 @@ export default function ShiftsPage() {
                       required
                       value={rosterShiftId}
                       onChange={(e) => setRosterShiftId(e.target.value)}
-                      className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] px-2 text-[13px]"
+                      className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] px-2 text-[16px] leading-6"
                     >
                       <option value="">Select shift</option>
                       {(shiftsQ.data ?? []).map((shift) => (
@@ -388,7 +419,7 @@ export default function ShiftsPage() {
                     value={rosterDate}
                     onChange={(e) => setRosterDate(e.target.value)}
                   />
-                  <label className="flex items-end gap-2 pb-2 text-[13px]">
+                  <label className="flex items-end gap-2 pb-2 text-[16px] leading-6">
                     <input
                       type="checkbox"
                       checked={rosterOff}
@@ -406,16 +437,22 @@ export default function ShiftsPage() {
             )}
             <DataTable
               columns={[
-                { key: "date", header: "Date", render: (r: RosterItem) => r.roster_date },
+                {
+                  key: "date",
+                  header: "Date",
+                  render: (r: RosterItem) => r.roster_date,
+                },
                 {
                   key: "employee",
                   header: "Employee",
-                  render: (r: RosterItem) => employeeLabel.get(r.employee_id) ?? r.employee_id,
+                  render: (r: RosterItem) =>
+                    employeeLabel.get(r.employee_id) ?? r.employee_id,
                 },
                 {
                   key: "shift",
                   header: "Shift",
-                  render: (r: RosterItem) => shiftLabel.get(r.shift_id) ?? r.shift_id,
+                  render: (r: RosterItem) =>
+                    shiftLabel.get(r.shift_id) ?? r.shift_id,
                 },
                 {
                   key: "off",
@@ -433,7 +470,11 @@ export default function ShiftsPage() {
         )}
       </div>
 
-      <Drawer open={addOpen} onClose={() => setAddOpen(false)} title="Add Shift">
+      <Drawer
+        open={addOpen}
+        onClose={() => setAddOpen(false)}
+        title="Add Shift"
+      >
         <form
           className="space-y-4"
           onSubmit={(e) => {
@@ -441,17 +482,39 @@ export default function ShiftsPage() {
             createShift.mutate();
           }}
         >
-          <Input label="Name" required value={name} onChange={(e) => setName(e.target.value)} />
+          <Input
+            label="Name"
+            required
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
           <div className="grid gap-3 sm:grid-cols-2">
-            <Input label="Start" type="time" required value={startTime} onChange={(e) => setStartTime(e.target.value)} />
-            <Input label="End" type="time" required value={endTime} onChange={(e) => setEndTime(e.target.value)} />
+            <Input
+              label="Start"
+              type="time"
+              required
+              value={startTime}
+              onChange={(e) => setStartTime(e.target.value)}
+            />
+            <Input
+              label="End"
+              type="time"
+              required
+              value={endTime}
+              onChange={(e) => setEndTime(e.target.value)}
+            />
           </div>
-          <label className="inline-flex items-center gap-2 text-[13px]">
-            <input type="checkbox" checked={nightLabel} onChange={(e) => setNightLabel(e.target.checked)} />
+          <label className="inline-flex items-center gap-2 text-[16px] leading-6">
+            <input
+              type="checkbox"
+              checked={nightLabel}
+              onChange={(e) => setNightLabel(e.target.checked)}
+            />
             Label as night shift for payroll
           </label>
-          <p className="text-[12px] text-[var(--karya-text-muted)]">
-            A shift that ends at or before its start time crosses midnight, including Evening 15:00–00:00.
+          <p className="karya-caption text-[var(--karya-text-muted)]">
+            A shift that ends at or before its start time crosses midnight,
+            including Evening 15:00–00:00.
           </p>
           <div className="flex justify-end gap-2 pt-3">
             <Button variant="outline" onClick={() => setAddOpen(false)}>

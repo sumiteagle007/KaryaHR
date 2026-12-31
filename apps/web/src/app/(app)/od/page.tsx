@@ -58,7 +58,10 @@ export default function OnDutyPage() {
 
   React.useEffect(() => {
     if (new URLSearchParams(window.location.search).get("view") === "history") {
-      historyRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      historyRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
     }
   }, []);
 
@@ -96,7 +99,9 @@ export default function OnDutyPage() {
     },
   });
 
-  const canSubmit = Boolean(me?.employee_id) && (me?.permissions ?? []).includes("attendance.create");
+  const canSubmit =
+    Boolean(me?.employee_id) &&
+    (me?.permissions ?? []).includes("attendance.create");
 
   return (
     <AppShell>
@@ -116,10 +121,34 @@ export default function OnDutyPage() {
                 submitMut.mutate();
               }}
             >
-              <Input label="Work date" type="date" value={workDate} onChange={(e) => setWorkDate(e.target.value)} required />
-              <Input label="Reason" value={reason} onChange={(e) => setReason(e.target.value)} required minLength={3} />
-              <Input label="Start time" type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} required />
-              <Input label="End time" type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} required />
+              <Input
+                label="Work date"
+                type="date"
+                value={workDate}
+                onChange={(e) => setWorkDate(e.target.value)}
+                required
+              />
+              <Input
+                label="Reason"
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                required
+                minLength={3}
+              />
+              <Input
+                label="Start time"
+                type="time"
+                value={startTime}
+                onChange={(e) => setStartTime(e.target.value)}
+                required
+              />
+              <Input
+                label="End time"
+                type="time"
+                value={endTime}
+                onChange={(e) => setEndTime(e.target.value)}
+                required
+              />
               <div className="sm:col-span-2">
                 <Button type="submit" loading={submitMut.isPending}>
                   Submit OD
@@ -132,26 +161,47 @@ export default function OnDutyPage() {
         <div ref={historyRef}>
           <Card>
             <h2 className="text-[16px] font-semibold">OD Log History</h2>
-            {odQ.isLoading && <p className="mt-3 text-[13px] text-[var(--karya-text-muted)]">Loading OD history…</p>}
-            {odQ.isError && (
-              <p className="mt-3 text-[13px] text-[var(--karya-danger-fg)]">
-                {odQ.error instanceof ApiError ? odQ.error.message : "Could not load OD history."}
+            {odQ.isLoading && (
+              <p className="mt-3 text-[16px] leading-6 text-[var(--karya-text-muted)]">
+                Loading OD history…
               </p>
             )}
-            {!odQ.isLoading && !odQ.isError && (odQ.data ?? []).length === 0 && (
-              <p className="mt-3 text-[13px] text-[var(--karya-text-muted)]">No OD requests yet.</p>
+            {odQ.isError && (
+              <p className="mt-3 text-[16px] leading-6 text-[var(--karya-danger-fg)]">
+                {odQ.error instanceof ApiError
+                  ? odQ.error.message
+                  : "Could not load OD history."}
+              </p>
             )}
+            {!odQ.isLoading &&
+              !odQ.isError &&
+              (odQ.data ?? []).length === 0 && (
+                <p className="mt-3 text-[16px] leading-6 text-[var(--karya-text-muted)]">
+                  No OD requests yet.
+                </p>
+              )}
             <div className="mt-3 divide-y divide-[var(--karya-border-default)]">
               {(odQ.data ?? []).map((row) => (
-                <div key={row.id} className="flex flex-wrap items-start justify-between gap-2 py-3">
+                <div
+                  key={row.id}
+                  className="flex flex-wrap items-start justify-between gap-2 py-3"
+                >
                   <div>
-                    <p className="text-[14px] font-medium">{row.work_date}</p>
-                    <p className="text-[12px] text-[var(--karya-text-secondary)]">
+                    <p className="text-[16px] leading-6 font-medium">
+                      {row.work_date}
+                    </p>
+                    <p className="karya-caption text-[var(--karya-text-secondary)]">
                       {formatClock(row.start_at)} – {formatClock(row.end_at)}
                     </p>
-                    <p className="mt-1 text-[13px] text-[var(--karya-text-secondary)]">{row.reason}</p>
+                    <p className="mt-1 text-[16px] leading-6 text-[var(--karya-text-secondary)]">
+                      {row.reason}
+                    </p>
                   </div>
-                  <StatusBadge tone={statusTone[row.approval_status] ?? "neutral"}>{formatLabel(row.approval_status)}</StatusBadge>
+                  <StatusBadge
+                    tone={statusTone[row.approval_status] ?? "neutral"}
+                  >
+                    {formatLabel(row.approval_status)}
+                  </StatusBadge>
                 </div>
               ))}
             </div>

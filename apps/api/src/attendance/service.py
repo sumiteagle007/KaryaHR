@@ -1268,8 +1268,10 @@ async def list_daily_attendance(
         for punch in punches_by_employee.get(employee.id, []):
             if punch_belongs_to_work_date(punch, work_date=daily.work_date, tz=tz, shift=shift):
                 matched.append(punch)
-        first_in = next((punch.punch_time_utc for punch in matched if punch.punch_type == "in"), None)
+        first_in_punch = next((punch for punch in matched if punch.punch_type == "in"), None)
+        first_in = first_in_punch.punch_time_utc if first_in_punch else None
         last_out = next((punch.punch_time_utc for punch in reversed(matched) if punch.punch_type == "out"), None)
+        source = first_in_punch.source if first_in_punch else (matched[0].source if matched else None)
         items.append(
             DailyAttendanceItem(
                 id=daily.id,
@@ -1281,6 +1283,7 @@ async def list_daily_attendance(
                 is_night_shift=is_night,
                 first_in_utc=first_in,
                 last_out_utc=last_out,
+                source=source,
                 status=daily.status,
                 worked_mins=daily.worked_mins,
                 late_mins=daily.late_mins,

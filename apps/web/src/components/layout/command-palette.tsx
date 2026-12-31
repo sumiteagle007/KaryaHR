@@ -55,16 +55,34 @@ export function CommandPalette({
     queryKey: ["global-search", me?.tenant_id, trimmed],
     enabled: Boolean(open && token && trimmed.length >= 2),
     queryFn: () =>
-      apiFetch<GlobalSearchResponse>(`/reports/search?q=${encodeURIComponent(trimmed)}`, {
-        token,
-      }),
+      apiFetch<GlobalSearchResponse>(
+        `/reports/search?q=${encodeURIComponent(trimmed)}`,
+        {
+          token,
+        },
+      ),
   });
 
   const permissions = new Set(me?.permissions ?? []);
   const actions = [
-    { id: "punch", label: "Punch In", href: "/attendance", show: permissions.has("attendance.view") },
-    { id: "break", label: "Start Break", href: "/breaks", show: permissions.has("attendance.view") },
-    { id: "leave", label: "Apply Leave", href: "/leave", show: permissions.has("leave.view") },
+    {
+      id: "punch",
+      label: "Punch In",
+      href: "/attendance",
+      show: permissions.has("attendance.view"),
+    },
+    {
+      id: "break",
+      label: "Start Break",
+      href: "/breaks",
+      show: permissions.has("attendance.view"),
+    },
+    {
+      id: "leave",
+      label: "Apply Leave",
+      href: "/leave",
+      show: permissions.has("leave.view"),
+    },
   ].filter((action) => action.show);
 
   const go = (href: string) => {
@@ -76,12 +94,12 @@ export function CommandPalette({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-slate-900/40 px-4 pt-24"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-[var(--karya-scrim)] px-4 pt-24"
       onClick={onClose}
     >
       <Command
         label="Command palette"
-        className="w-full max-w-lg overflow-hidden rounded-xl border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] shadow-lg"
+        className="karya-glass-2 w-full max-w-lg overflow-hidden rounded-[var(--karya-radius-md)]"
         onClick={(event) => event.stopPropagation()}
       >
         <Command.Input
@@ -89,10 +107,10 @@ export function CommandPalette({
           value={query}
           onValueChange={setQuery}
           placeholder="Search pages, employees, actions..."
-          className="h-12 w-full border-b border-[var(--karya-border-default)] bg-transparent px-4 text-[14px] outline-none"
+          className="h-12 w-full border-b border-[var(--karya-border-default)] bg-transparent px-4 text-[16px] leading-6 outline-none"
         />
         <Command.List className="max-h-80 overflow-y-auto p-2">
-          <Command.Empty className="px-3 py-6 text-center text-[13px] text-[var(--karya-text-muted)]">
+          <Command.Empty className="px-3 py-6 text-center text-[16px] leading-6 text-[var(--karya-text-muted)]">
             No authorized destinations match “{query}”.
           </Command.Empty>
           <Command.Group heading="Actions">
@@ -101,7 +119,7 @@ export function CommandPalette({
                 key={action.id}
                 value={action.label}
                 onSelect={() => go(action.href)}
-                className="cursor-pointer rounded-lg px-3 py-2 text-[13px] aria-selected:bg-[var(--karya-bg-subtle)]"
+                className="min-h-12 cursor-pointer rounded-[var(--karya-radius-sm)] px-3 py-2 text-[16px] leading-6 aria-selected:bg-[var(--karya-bg-subtle)] md:min-h-10"
               >
                 {action.label}
               </Command.Item>
@@ -114,10 +132,12 @@ export function CommandPalette({
                   key={`${hit.kind}-${hit.id}`}
                   value={`${hit.title} ${hit.subtitle}`}
                   onSelect={() => go(hit.href)}
-                  className="cursor-pointer rounded-lg px-3 py-2 text-[13px] aria-selected:bg-[var(--karya-bg-subtle)]"
+                  className="min-h-12 cursor-pointer rounded-[var(--karya-radius-sm)] px-3 py-2 text-[16px] leading-6 aria-selected:bg-[var(--karya-bg-subtle)] md:min-h-10"
                 >
                   <div className="font-medium">{hit.title}</div>
-                  <div className="text-[11px] text-[var(--karya-text-muted)]">{hit.subtitle}</div>
+                  <div className="karya-caption text-[var(--karya-text-muted)]">
+                    {hit.subtitle}
+                  </div>
                 </Command.Item>
               ))}
             </Command.Group>
@@ -128,7 +148,7 @@ export function CommandPalette({
                 key={item.id}
                 value={item.label}
                 onSelect={() => go(item.href)}
-                className="cursor-pointer rounded-lg px-3 py-2 text-[13px] aria-selected:bg-[var(--karya-bg-subtle)]"
+                className="min-h-12 cursor-pointer rounded-[var(--karya-radius-sm)] px-3 py-2 text-[16px] leading-6 aria-selected:bg-[var(--karya-bg-subtle)] md:min-h-10"
               >
                 {item.label}
               </Command.Item>

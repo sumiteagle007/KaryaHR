@@ -4,7 +4,12 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarX, FingerprintSimple, Tray, UsersThree } from "@phosphor-icons/react";
+import {
+  CalendarX,
+  FingerprintSimple,
+  Tray,
+  UsersThree,
+} from "@phosphor-icons/react";
 import { apiFetch } from "@/lib/api-client";
 import { useAuth } from "@/lib/auth-context";
 import { formatLabel } from "@/lib/format-label";
@@ -69,7 +74,9 @@ export default function DashboardPage() {
   }, [isLoading, token, router]);
 
   const permSet = React.useMemo(() => new Set(me?.permissions ?? []), [me]);
-  const hasNonSelfRole = Boolean(me?.role_codes.some((role) => role !== "employee"));
+  const hasNonSelfRole = Boolean(
+    me?.role_codes.some((role) => role !== "employee"),
+  );
   const canViewDirectory = hasNonSelfRole && permSet.has("emp.view");
   const canViewInbox = [
     "leave.approve",
@@ -85,24 +92,30 @@ export default function DashboardPage() {
   const empSummaryQ = useQuery({
     queryKey: ["dashboard", "employees-count", me?.tenant_id],
     enabled: Boolean(token && canViewDirectory),
-    queryFn: () => apiFetch<EmployeePageSummary>("/employees?page=1&page_size=1", { token }),
+    queryFn: () =>
+      apiFetch<EmployeePageSummary>("/employees?page=1&page_size=1", { token }),
   });
 
   const leaveBalancesQ = useQuery({
     queryKey: ["dashboard", "leave-balances", me?.tenant_id],
     enabled: Boolean(token && permSet.has("leave.view")),
-    queryFn: () => apiFetch<LeaveBalanceSummary[]>("/leave/balances", { token }),
+    queryFn: () =>
+      apiFetch<LeaveBalanceSummary[]>("/leave/balances", { token }),
   });
 
   const teamTodayQ = useQuery({
     queryKey: ["attendance", "team-today", me?.tenant_id],
-    enabled: Boolean(token && me?.employee_id && permSet.has("attendance.view")),
+    enabled: Boolean(
+      token && me?.employee_id && permSet.has("attendance.view"),
+    ),
     queryFn: () => apiFetch<TeamToday>("/attendance/team-today", { token }),
   });
 
   const todayAttQ = useQuery({
     queryKey: ["attendance", "today", me?.tenant_id],
-    enabled: Boolean(token && me?.employee_id && permSet.has("attendance.view")),
+    enabled: Boolean(
+      token && me?.employee_id && permSet.has("attendance.view"),
+    ),
     queryFn: () => apiFetch<TodayAttItem>("/attendance/today", { token }),
   });
 
@@ -115,7 +128,8 @@ export default function DashboardPage() {
   const announcementsQ = useQuery({
     queryKey: ["dashboard", "announcements", me?.tenant_id],
     enabled: Boolean(token),
-    queryFn: () => apiFetch<AnnouncementItem[]>("/ess/announcements", { token }),
+    queryFn: () =>
+      apiFetch<AnnouncementItem[]>("/ess/announcements", { token }),
   });
 
   if (isLoading || !me) {
@@ -128,11 +142,12 @@ export default function DashboardPage() {
 
   const totalLeaveAvailable = (leaveBalancesQ.data ?? []).reduce(
     (sum, balance) => sum + (Number(balance.available) || 0),
-    0
+    0,
   );
   const completed = me.setup_checklist.filter((item) => item.completed).length;
   const totalSteps = me.setup_checklist.length;
-  const progress = totalSteps === 0 ? 0 : Math.round((completed / totalSteps) * 100);
+  const progress =
+    totalSteps === 0 ? 0 : Math.round((completed / totalSteps) * 100);
 
   return (
     <AppShell>
@@ -142,7 +157,13 @@ export default function DashboardPage() {
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
           <KpiCard
             label="Today’s attendance"
-            value={todayAttQ.data ? formatLabel(todayAttQ.data.status) : me.employee_id ? "Not punched" : "Unlinked"}
+            value={
+              todayAttQ.data
+                ? formatLabel(todayAttQ.data.status)
+                : me.employee_id
+                  ? "Not punched"
+                  : "Unlinked"
+            }
             hint={
               todayAttQ.data
                 ? `${(todayAttQ.data.worked_mins / 60).toFixed(1)} hrs logged today`
@@ -150,18 +171,26 @@ export default function DashboardPage() {
             }
             href="/attendance"
             domain="time"
-            icon={<FingerprintSimple size={20} weight="duotone" />}
+            icon={<FingerprintSimple size={20} weight="regular" />}
           />
           <KpiCard
             label="Available paid leave"
             value={`${totalLeaveAvailable.toFixed(1)} days`}
-            hint={(leaveBalancesQ.data ?? []).map((balance) => `${balance.leave_code}: ${balance.available}`).join(" · ") || "View leave ledger"}
+            hint={
+              (leaveBalancesQ.data ?? [])
+                .map((balance) => `${balance.leave_code}: ${balance.available}`)
+                .join(" · ") || "View leave ledger"
+            }
             href="/leave"
             domain="absence"
-            icon={<CalendarX size={20} weight="duotone" />}
+            icon={<CalendarX size={20} weight="regular" />}
           />
           <KpiCard
-            label={teamTodayQ.data && teamTodayQ.data.total_direct_reports > 0 ? "Team attendance" : "Employees"}
+            label={
+              teamTodayQ.data && teamTodayQ.data.total_direct_reports > 0
+                ? "Team attendance"
+                : "Employees"
+            }
             value={
               teamTodayQ.data && teamTodayQ.data.total_direct_reports > 0
                 ? `${teamTodayQ.data.present_count} / ${teamTodayQ.data.total_direct_reports}`
@@ -176,7 +205,7 @@ export default function DashboardPage() {
             }
             href={canViewDirectory ? "/employees" : "/attendance"}
             domain="core"
-            icon={<UsersThree size={20} weight="duotone" />}
+            icon={<UsersThree size={20} weight="regular" />}
           />
           <KpiCard
             label="Pending action items"
@@ -184,7 +213,7 @@ export default function DashboardPage() {
             hint={canViewInbox ? "Open task inbox" : "No approval queue"}
             href={canViewInbox ? "/inbox" : "/ess"}
             domain="core"
-            icon={<Tray size={20} weight="duotone" />}
+            icon={<Tray size={20} weight="regular" />}
           />
         </div>
 
@@ -192,7 +221,10 @@ export default function DashboardPage() {
           <Card className="lg:col-span-7">
             <div className="flex items-center justify-between">
               <h2 className="karya-section-title">Announcements</h2>
-              <Link href="/ess" className="text-[12px] font-medium text-[var(--karya-brand)] hover:underline">
+              <Link
+                href="/ess"
+                className="karya-caption text-[var(--karya-brand)] hover:underline"
+              >
                 View all
               </Link>
             </div>
@@ -207,10 +239,16 @@ export default function DashboardPage() {
                   {(announcementsQ.data ?? []).slice(0, 3).map((item) => (
                     <div key={item.id} className="py-3">
                       <div className="flex items-center gap-2">
-                        <span className="text-[14px] font-medium">{item.title}</span>
-                        {item.is_pinned && <StatusBadge tone="info">Pinned</StatusBadge>}
+                        <span className="text-[16px] leading-6 font-medium">
+                          {item.title}
+                        </span>
+                        {item.is_pinned && (
+                          <StatusBadge tone="info">Pinned</StatusBadge>
+                        )}
                       </div>
-                      <p className="mt-1 text-[13px] text-[var(--karya-text-secondary)]">{item.content}</p>
+                      <p className="mt-1 text-[16px] leading-6 text-[var(--karya-text-secondary)]">
+                        {item.content}
+                      </p>
                     </div>
                   ))}
                 </div>
@@ -220,16 +258,19 @@ export default function DashboardPage() {
 
           {hasNonSelfRole && (
             <Card className="lg:col-span-5">
-              <div id="checklist" className="flex items-start justify-between gap-3">
+              <div
+                id="checklist"
+                className="flex items-start justify-between gap-3"
+              >
                 <div>
                   <h2 className="karya-section-title">Workspace readiness</h2>
-                  <p className="mt-1 text-[12px] text-[var(--karya-text-secondary)]">
+                  <p className="karya-caption mt-1 tabular-nums text-[var(--karya-text-secondary)]">
                     {completed} of {totalSteps} · {progress}%
                   </p>
                 </div>
                 <button
                   type="button"
-                  className="text-[12px] font-medium text-[var(--karya-brand)]"
+                  className="karya-caption text-[var(--karya-brand)]"
                   onClick={() => setChecklistOpen((open) => !open)}
                 >
                   {checklistOpen ? "Collapse" : "Expand"}
@@ -249,8 +290,12 @@ export default function DashboardPage() {
                         href={CHECKLIST_LINKS[item.id] ?? "/org"}
                         className="flex min-h-12 items-center justify-between gap-3 py-3"
                       >
-                        <span className="text-[13.5px] font-medium">{item.title}</span>
-                        <StatusBadge tone={item.completed ? "success" : "warning"}>
+                        <span className="text-[16px] leading-6 font-medium">
+                          {item.title}
+                        </span>
+                        <StatusBadge
+                          tone={item.completed ? "success" : "warning"}
+                        >
                           {item.completed ? "Ready" : formatLabel(item.phase)}
                         </StatusBadge>
                       </Link>

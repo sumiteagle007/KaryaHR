@@ -170,6 +170,7 @@ class DailyAttendanceItem(BaseModel):
     is_night_shift: bool = False
     first_in_utc: datetime | None = None
     last_out_utc: datetime | None = None
+    source: str | None = None
     status: str
     worked_mins: int
     late_mins: int

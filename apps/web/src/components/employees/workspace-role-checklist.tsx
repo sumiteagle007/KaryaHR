@@ -17,11 +17,12 @@ export const OWNER_ONLY_ROLES = new Set([
 
 export function preservedAssignedRoles(
   assigned: string[] | undefined,
-  actorRoleCodes: string[] | undefined
+  actorRoleCodes: string[] | undefined,
 ): string[] {
   const isOwner = Boolean(actorRoleCodes?.includes("company_owner"));
   return (assigned ?? []).filter(
-    (code) => code === "company_owner" || (!isOwner && OWNER_ONLY_ROLES.has(code))
+    (code) =>
+      code === "company_owner" || (!isOwner && OWNER_ONLY_ROLES.has(code)),
   );
 }
 
@@ -39,7 +40,7 @@ const FALLBACK_ROLES: AssignableRole[] = [
 
 export function assignableWorkspaceRoles(
   roles: AssignableRole[] | undefined,
-  actorRoleCodes: string[] | undefined
+  actorRoleCodes: string[] | undefined,
 ): AssignableRole[] {
   const source = roles && roles.length > 0 ? roles : FALLBACK_ROLES;
   const isOwner = Boolean(actorRoleCodes?.includes("company_owner"));
@@ -69,17 +70,24 @@ export function WorkspaceRoleChecklist({
 
   return (
     <fieldset className="space-y-2">
-      <legend className="text-[13px] font-medium">Workspace Roles</legend>
-      <p className="text-[12px] text-[var(--karya-text-muted)]">
-        Employee access stays on. Add or remove extra roles such as Manager, Team Coach, or Quality.
-        The person will pick an account at sign-in when more than one elevated role is assigned.
+      <legend className="text-[16px] leading-6 font-medium">
+        Workspace Roles
+      </legend>
+      <p className="karya-caption text-[var(--karya-text-muted)]">
+        Employee access stays on. Add or remove extra roles such as Manager,
+        Team Coach, or Quality. The person will pick an account at sign-in when
+        more than one elevated role is assigned.
       </p>
-      <div className="max-h-64 space-y-1.5 overflow-y-auto rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] p-3">
+      <div className="max-h-64 space-y-2 overflow-y-auto rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] p-3">
         {roles.map((role) => {
-          const checked = selectedSet.has(role.code) || lockedSet.has(role.code);
+          const checked =
+            selectedSet.has(role.code) || lockedSet.has(role.code);
           const disabled = lockedSet.has(role.code);
           return (
-            <label key={role.code} className="flex items-center gap-2 text-[13px]">
+            <label
+              key={role.code}
+              className="flex items-center gap-2 text-[16px] leading-6"
+            >
               <input
                 type="checkbox"
                 checked={checked}

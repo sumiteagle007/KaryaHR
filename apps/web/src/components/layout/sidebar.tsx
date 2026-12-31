@@ -42,33 +42,36 @@ export function Sidebar({
     <aside
       aria-label="Primary navigation"
       className={cn(
-        "hidden flex-col border-r border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] transition-[width] duration-150 md:flex",
-        collapsed ? "w-[4.5rem]" : "w-[17.5rem]"
+        "karya-glass-1 hidden flex-col border-y-0 border-l-0 transition-[width] duration-[180ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] md:flex",
+        collapsed ? "w-16" : "w-72",
       )}
     >
-      <div className="flex h-14 items-center justify-between border-b border-[var(--karya-border-default)] px-3">
+      <div className="flex h-16 items-center justify-between border-b border-[var(--karya-border-default)] px-3">
         {!collapsed ? (
           <div className="flex min-w-0 items-center gap-2 overflow-hidden">
             <KaryaLogo href="/dashboard" className="h-8" />
           </div>
         ) : (
-          <KaryaLogo href="/dashboard" className="h-7 w-7 object-cover object-left" />
+          <KaryaLogo
+            href="/dashboard"
+            className="h-8 w-8 object-cover object-left"
+          />
         )}
         <button
           type="button"
           onClick={onToggleCollapse}
           aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[var(--karya-text-muted)] hover:bg-[var(--karya-bg-subtle)] hover:text-[var(--karya-text-primary)]"
+          className="inline-flex h-10 w-10 items-center justify-center rounded-[var(--karya-radius-sm)] text-[var(--karya-text-muted)] hover:bg-[var(--karya-glass-1-fill-hover)] hover:text-[var(--karya-text-primary)]"
         >
           {collapsed ? <CaretRight size={16} /> : <CaretLeft size={16} />}
         </button>
       </div>
 
-      <nav className="flex-1 space-y-4 overflow-y-auto px-2 py-3">
+      <nav className="flex-1 space-y-6 overflow-y-auto px-2 py-4">
         {groups.map(({ group, items }) => (
           <div key={group}>
             {!collapsed && (
-              <p className="mb-1 px-2 text-[11px] font-semibold uppercase tracking-wide text-[var(--karya-text-muted)]">
+              <p className="karya-caption mb-2 px-2 uppercase text-[var(--karya-text-muted)]">
                 {group}
               </p>
             )}
@@ -84,27 +87,27 @@ export function Sidebar({
                     title={item.label}
                     aria-label={item.label}
                     className={cn(
-                      "relative flex min-h-11 items-center gap-2.5 rounded-lg px-2 text-[13px] transition-colors",
+                      "relative flex min-h-10 items-center gap-3 rounded-[var(--karya-radius-sm)] px-2 text-[16px] leading-6 transition-colors duration-[180ms] ease-[cubic-bezier(0.2,0.8,0.2,1)]",
                       collapsed && "justify-center px-0",
                       active
                         ? "bg-[var(--karya-brand-soft)] font-semibold text-[var(--karya-brand)]"
-                        : "font-medium text-[var(--karya-text-secondary)] hover:bg-[var(--karya-bg-subtle)] hover:text-[var(--karya-text-primary)]"
+                        : "font-medium text-[var(--karya-text-secondary)] hover:bg-[var(--karya-glass-1-fill-hover)] hover:text-[var(--karya-text-primary)]",
                     )}
                   >
                     {active && (
                       <span
-                        className="absolute bottom-2 left-0 top-2 w-[3px] rounded-full bg-[var(--karya-brand)]"
+                        className="absolute bottom-2 left-0 top-2 w-1 rounded-full bg-[var(--karya-brand)]"
                         aria-hidden="true"
                       />
                     )}
-                    <IconBadge domain={item.domain} size="nav" active={active} className={cn(!active && "transition-transform hover:scale-[1.06]")}>
-                      <Icon size={18} weight="duotone" aria-hidden="true" />
+                    <IconBadge domain={item.domain} size="nav" active={active}>
+                      <Icon size={16} weight="regular" aria-hidden="true" />
                     </IconBadge>
                     {!collapsed && (
                       <span className="flex min-w-0 flex-1 items-center justify-between gap-2">
                         <span className="truncate">{item.label}</span>
                         {item.id === "inbox" && inboxCount > 0 && (
-                          <span className="rounded-full bg-[var(--karya-brand)] px-1.5 py-0.5 text-[10px] font-semibold text-white tabular-nums">
+                          <span className="karya-caption rounded-full bg-[var(--karya-brand-solid)] px-2 py-1 text-white tabular-nums">
                             {inboxCount > 99 ? "99+" : inboxCount}
                           </span>
                         )}

@@ -2,7 +2,14 @@
 
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Calculator, FileText, LogOut, Plus, RotateCcw, ShieldOff } from "lucide-react";
+import {
+  Calculator,
+  FileText,
+  LogOut,
+  Plus,
+  RotateCcw,
+  ShieldOff,
+} from "lucide-react";
 import { apiFetch, ApiError } from "@/lib/api-client";
 import { useAuth } from "@/lib/auth-context";
 import { AppShell } from "@/components/layout/app-shell";
@@ -53,7 +60,8 @@ export default function ExitsPage() {
 
   const canCreate = Boolean(me?.permissions.includes("exit.create"));
   const canComputeFnf = Boolean(
-    me?.permissions.includes("payroll.run.edit") && me?.sensitive_flags.includes("payroll.run.view")
+    me?.permissions.includes("payroll.run.edit") &&
+    me?.sensitive_flags.includes("payroll.run.view"),
   );
   const canComplete = Boolean(me?.permissions.includes("exit.approve"));
 
@@ -111,18 +119,27 @@ export default function ExitsPage() {
     onError: (err: unknown) => {
       pushToast({
         tone: "danger",
-        title: err instanceof ApiError ? err.message : "Failed to initiate separation.",
+        title:
+          err instanceof ApiError
+            ? err.message
+            : "Failed to initiate separation.",
       });
     },
   });
 
   const fnfMut = useMutation({
     mutationFn: (exitId: string) =>
-      apiFetch<ExitRow>(`/exits/${exitId}/compute-fnf`, { method: "POST", token }),
+      apiFetch<ExitRow>(`/exits/${exitId}/compute-fnf`, {
+        method: "POST",
+        token,
+      }),
     onSuccess: (updated) => {
       setSelectedExit(updated);
       void queryClient.invalidateQueries({ queryKey: ["exits"] });
-      pushToast({ tone: "success", title: "Full & Final (F&F) settlement computed." });
+      pushToast({
+        tone: "success",
+        title: "Full & Final (F&F) settlement computed.",
+      });
     },
     onError: (err: unknown) => {
       pushToast({
@@ -146,7 +163,8 @@ export default function ExitsPage() {
     onError: (err: unknown) => {
       pushToast({
         tone: "danger",
-        title: err instanceof ApiError ? err.message : "Failed to complete exit.",
+        title:
+          err instanceof ApiError ? err.message : "Failed to complete exit.",
       });
     },
   });
@@ -166,12 +184,18 @@ export default function ExitsPage() {
       setSelfResignOpen(false);
       setSelfReason("");
       void queryClient.invalidateQueries({ queryKey: ["exits"] });
-      pushToast({ tone: "success", title: "ESS resignation submitted for approval." });
+      pushToast({
+        tone: "success",
+        title: "ESS resignation submitted for approval.",
+      });
     },
     onError: (err: unknown) => {
       pushToast({
         tone: "danger",
-        title: err instanceof ApiError ? err.message : "Failed to submit resignation.",
+        title:
+          err instanceof ApiError
+            ? err.message
+            : "Failed to submit resignation.",
       });
     },
   });
@@ -187,13 +211,20 @@ export default function ExitsPage() {
     onError: (err: unknown) => {
       pushToast({
         tone: "danger",
-        title: err instanceof ApiError ? err.message : "Failed to withdraw resignation.",
+        title:
+          err instanceof ApiError
+            ? err.message
+            : "Failed to withdraw resignation.",
       });
     },
   });
 
-  const downloadExitLetter = async (exitId: string, letterType: "relieving" | "experience") => {
-    const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
+  const downloadExitLetter = async (
+    exitId: string,
+    letterType: "relieving" | "experience",
+  ) => {
+    const base =
+      process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
     const res = await fetch(`${base}/exits/${exitId}/letters/${letterType}`, {
       headers: { Authorization: `Bearer ${token ?? ""}` },
     });
@@ -211,17 +242,41 @@ export default function ExitsPage() {
   };
 
   const columns: DataColumn<ExitRow>[] = [
-    { key: "emp_code", header: "Emp ID", render: (r) => <span className="font-mono text-[12px]">{r.emp_code}</span> },
-    { key: "emp_name", header: "Employee", render: (r) => <span className="font-medium">{r.emp_name}</span> },
-    { key: "type", header: "Type", render: (r) => formatLabel(r.separation_type) },
-    { key: "lwd", header: "LWD", render: (r) => <span className="tabular-nums">{r.approved_lwd ?? r.calculated_lwd}</span> },
+    {
+      key: "emp_code",
+      header: "Emp ID",
+      render: (r) => (
+        <span className="font-mono karya-caption">{r.emp_code}</span>
+      ),
+    },
+    {
+      key: "emp_name",
+      header: "Employee",
+      render: (r) => <span className="font-medium">{r.emp_name}</span>,
+    },
+    {
+      key: "type",
+      header: "Type",
+      render: (r) => formatLabel(r.separation_type),
+    },
+    {
+      key: "lwd",
+      header: "LWD",
+      render: (r) => (
+        <span className="tabular-nums">
+          {r.approved_lwd ?? r.calculated_lwd}
+        </span>
+      ),
+    },
     {
       key: "fnf",
       header: "Net F&F (INR)",
       align: "right",
       render: (r) => (
         <span className="tabular-nums font-medium">
-          {r.fnf_summary.net_settlement ? `₹${r.fnf_summary.net_settlement}` : "—"}
+          {r.fnf_summary.net_settlement
+            ? `₹${r.fnf_summary.net_settlement}`
+            : "—"}
         </span>
       ),
     },
@@ -229,7 +284,9 @@ export default function ExitsPage() {
       key: "status",
       header: "Status",
       render: (r) => (
-        <StatusBadge tone={exitTone[r.status] ?? "neutral"}>{formatLabel(r.status)}</StatusBadge>
+        <StatusBadge tone={exitTone[r.status] ?? "neutral"}>
+          {formatLabel(r.status)}
+        </StatusBadge>
       ),
     },
   ];
@@ -244,7 +301,11 @@ export default function ExitsPage() {
           />
           <div className="flex flex-wrap gap-2">
             {Boolean(me?.employee_id) && (
-              <Button size="sm" variant="secondary" onClick={() => setSelfResignOpen(true)}>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => setSelfResignOpen(true)}
+              >
                 <LogOut className="h-4 w-4" />
                 <span>Submit My Resignation</span>
               </Button>
@@ -269,7 +330,11 @@ export default function ExitsPage() {
         />
       </div>
 
-      <Drawer open={createOpen} onClose={() => setCreateOpen(false)} title="Initiate HR Separation">
+      <Drawer
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        title="Initiate HR Separation"
+      >
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -277,31 +342,36 @@ export default function ExitsPage() {
           }}
           className="space-y-4"
         >
-          <div className="flex flex-col gap-1.5">
-            <label className="text-[13px] font-medium">Employee *</label>
+          <div className="flex flex-col gap-2">
+            <label className="text-[16px] leading-6 font-medium">
+              Employee *
+            </label>
             <select
               aria-label="Employee"
               required
               value={employeeId}
               onChange={(e) => setEmployeeId(e.target.value)}
-              className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[14px]"
+              className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[16px] leading-6"
             >
               <option value="">Select employee...</option>
               {(employeesQ.data?.items ?? [])
                 .filter((emp) => emp.status !== "exited")
                 .map((emp) => (
                   <option key={emp.id} value={emp.id}>
-                    {emp.emp_code} — {emp.first_name} {emp.last_name} ({emp.work_email})
+                    {emp.emp_code} — {emp.first_name} {emp.last_name} (
+                    {emp.work_email})
                   </option>
                 ))}
             </select>
           </div>
-          <div className="flex flex-col gap-1.5">
-            <label className="text-[13px] font-medium">Separation Type</label>
+          <div className="flex flex-col gap-2">
+            <label className="text-[16px] leading-6 font-medium">
+              Separation Type
+            </label>
             <select
               value={sepType}
               onChange={(e) => setSepType(e.target.value)}
-              className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[14px]"
+              className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[16px] leading-6"
             >
               <option value="resignation">Resignation</option>
               <option value="termination">Termination</option>
@@ -335,7 +405,11 @@ export default function ExitsPage() {
         </form>
       </Drawer>
 
-      <Drawer open={selfResignOpen} onClose={() => setSelfResignOpen(false)} title="Submit My Resignation (ESS)">
+      <Drawer
+        open={selfResignOpen}
+        onClose={() => setSelfResignOpen(false)}
+        title="Submit My Resignation (ESS)"
+      >
         <div className="space-y-4">
           <Input
             label="Resignation Date"
@@ -356,7 +430,10 @@ export default function ExitsPage() {
             value={selfReason}
             onChange={(e) => setSelfReason(e.target.value)}
           />
-          <Button loading={selfResignMut.isPending} onClick={() => selfResignMut.mutate()}>
+          <Button
+            loading={selfResignMut.isPending}
+            onClick={() => selfResignMut.mutate()}
+          >
             Submit Resignation Request
           </Button>
         </div>
@@ -365,48 +442,61 @@ export default function ExitsPage() {
       <Drawer
         open={Boolean(selectedExit)}
         onClose={() => setSelectedExit(null)}
-        title={selectedExit ? `${selectedExit.emp_name} (${selectedExit.emp_code})` : "Exit Detail"}
+        title={
+          selectedExit
+            ? `${selectedExit.emp_name} (${selectedExit.emp_code})`
+            : "Exit Detail"
+        }
         width="lg"
       >
         {selectedExit && (
           <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-3 rounded-[var(--karya-radius-sm)] bg-[var(--karya-bg-subtle)] p-3.5 text-[13px]">
+            <div className="grid grid-cols-2 gap-3 rounded-[var(--karya-radius-sm)] bg-[var(--karya-bg-subtle)] p-3.5 text-[16px] leading-6">
               <div>
-                <div className="text-[11px] text-[var(--karya-text-muted)]">Approved LWD</div>
+                <div className="karya-caption text-[var(--karya-text-muted)]">
+                  Approved LWD
+                </div>
                 <div className="font-semibold">
                   {selectedExit.approved_lwd ?? selectedExit.calculated_lwd}
                 </div>
               </div>
               <div>
-                <div className="text-[11px] text-[var(--karya-text-muted)]">Encashable Leave</div>
+                <div className="karya-caption text-[var(--karya-text-muted)]">
+                  Encashable Leave
+                </div>
                 <div className="font-semibold tabular-nums">
                   {selectedExit.encashable_leave_days} day(s)
                 </div>
               </div>
             </div>
 
-            {selectedExit.fnf_summary.lines && selectedExit.fnf_summary.lines.length > 0 && (
-              <div className="space-y-2">
-                <h3 className="text-[14px] font-semibold">F&amp;F Settlement Breakdown</h3>
-                {selectedExit.fnf_summary.lines.map((ln, idx) => (
-                  <div
-                    key={idx}
-                    className="flex justify-between border-b border-[var(--karya-border-default)] py-1.5 text-[13px]"
-                  >
-                    <span>{ln.name}</span>
-                    <span className="tabular-nums font-medium">₹{ln.amount}</span>
+            {selectedExit.fnf_summary.lines &&
+              selectedExit.fnf_summary.lines.length > 0 && (
+                <div className="space-y-2">
+                  <h3 className="text-[16px] leading-6 font-semibold">
+                    F&amp;F Settlement Breakdown
+                  </h3>
+                  {selectedExit.fnf_summary.lines.map((ln, idx) => (
+                    <div
+                      key={idx}
+                      className="flex justify-between border-b border-[var(--karya-border-default)] py-2 text-[16px] leading-6"
+                    >
+                      <span>{ln.name}</span>
+                      <span className="tabular-nums font-medium">
+                        ₹{ln.amount}
+                      </span>
+                    </div>
+                  ))}
+                  <div className="flex justify-between pt-2 text-[16px] leading-6 font-semibold">
+                    <span>Net F&amp;F Settlement</span>
+                    <span className="tabular-nums text-[var(--karya-brand)]">
+                      ₹{selectedExit.fnf_summary.net_settlement}
+                    </span>
                   </div>
-                ))}
-                <div className="flex justify-between pt-2 text-[15px] font-semibold">
-                  <span>Net F&amp;F Settlement</span>
-                  <span className="tabular-nums text-[var(--karya-brand)]">
-                    ₹{selectedExit.fnf_summary.net_settlement}
-                  </span>
                 </div>
-              </div>
-            )}
+              )}
 
-            <div className="flex flex-wrap gap-2.5 pt-2">
+            <div className="flex flex-wrap gap-3 pt-2">
               {canComputeFnf &&
                 (selectedExit.status === "initiated" ||
                   selectedExit.status === "approved" ||
@@ -420,38 +510,43 @@ export default function ExitsPage() {
                     <span>Compute F&amp;F Settlement</span>
                   </Button>
                 )}
-              {selectedExit.status !== "completed" && selectedExit.status !== "withdrawn" && (
-                <Button
-                  variant="secondary"
-                  loading={withdrawMut.isPending}
-                  onClick={() => withdrawMut.mutate(selectedExit.id)}
-                >
-                  <RotateCcw className="h-4 w-4" />
-                  <span>Withdraw Resignation</span>
-                </Button>
-              )}
-              {canComplete && selectedExit.status === "fnf_computed" && (
+              {selectedExit.status !== "completed" &&
+                selectedExit.status !== "withdrawn" && (
                   <Button
-                    variant="destructive"
-                    loading={completeMut.isPending}
-                    onClick={() => completeMut.mutate(selectedExit.id)}
+                    variant="secondary"
+                    loading={withdrawMut.isPending}
+                    onClick={() => withdrawMut.mutate(selectedExit.id)}
                   >
-                    <ShieldOff className="h-4 w-4" />
-                    <span>Complete Exit &amp; Revoke Access</span>
+                    <RotateCcw className="h-4 w-4" />
+                    <span>Withdraw Resignation</span>
                   </Button>
                 )}
+              {canComplete && selectedExit.status === "fnf_computed" && (
+                <Button
+                  variant="destructive"
+                  loading={completeMut.isPending}
+                  onClick={() => completeMut.mutate(selectedExit.id)}
+                >
+                  <ShieldOff className="h-4 w-4" />
+                  <span>Complete Exit &amp; Revoke Access</span>
+                </Button>
+              )}
               {selectedExit.status === "completed" && (
                 <>
                   <Button
                     variant="secondary"
-                    onClick={() => void downloadExitLetter(selectedExit.id, "relieving")}
+                    onClick={() =>
+                      void downloadExitLetter(selectedExit.id, "relieving")
+                    }
                   >
                     <FileText className="h-4 w-4" />
                     <span>Relieving Letter PDF</span>
                   </Button>
                   <Button
                     variant="secondary"
-                    onClick={() => void downloadExitLetter(selectedExit.id, "experience")}
+                    onClick={() =>
+                      void downloadExitLetter(selectedExit.id, "experience")
+                    }
                   >
                     <FileText className="h-4 w-4" />
                     <span>Experience Letter PDF</span>

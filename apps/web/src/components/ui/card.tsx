@@ -11,8 +11,8 @@ export function Card({
   return (
     <section
       className={cn(
-        "rounded-xl border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] p-4 shadow-xs md:p-5",
-        className
+        "karya-glass-1 rounded-[var(--karya-radius-md)] p-4 md:p-6",
+        className,
       )}
     >
       {children}

@@ -10,8 +10,7 @@ const toneStyles: Record<BadgeTone, string> = {
     "bg-[var(--karya-warning-bg)] text-[var(--karya-warning-fg)] border-[var(--karya-warning-border)]",
   danger:
     "bg-[var(--karya-danger-bg)] text-[var(--karya-danger-fg)] border-[var(--karya-danger-border)]",
-  info:
-    "bg-[var(--karya-info-bg)] text-[var(--karya-info-fg)] border-[var(--karya-info-border)]",
+  info: "bg-[var(--karya-info-bg)] text-[var(--karya-info-fg)] border-[var(--karya-info-border)]",
   neutral:
     "bg-[var(--karya-bg-subtle)] text-[var(--karya-text-secondary)] border-[var(--karya-border-default)]",
 };
@@ -36,12 +35,15 @@ export function StatusBadge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[12px] font-medium",
+        "karya-caption inline-flex items-center gap-2 rounded-full border px-2 py-1",
         toneStyles[tone],
-        className
+        className,
       )}
     >
-      <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", toneDot[tone])} aria-hidden="true" />
+      <span
+        className={cn("h-1.5 w-1.5 shrink-0 rounded-full", toneDot[tone])}
+        aria-hidden="true"
+      />
       <span>{children}</span>
     </span>
   );

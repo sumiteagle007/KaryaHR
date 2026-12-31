@@ -22,15 +22,29 @@ const jetbrainsMono = localFont({
 
 export const metadata: Metadata = {
   title: "KaryaHR — Complete HRMS Solutions",
-  description: "Transforming HR for a smarter tomorrow. Multi-tenant HRMS and India payroll for growing companies.",
+  description:
+    "Transforming HR for a smarter tomorrow. Multi-tenant HRMS and India payroll for growing companies.",
 };
 
 export const dynamic = "force-dynamic";
 
-export default async function RootLayout({ children }: { children: React.ReactNode }) {
+const themeBootScript = `(function(){try{var t=localStorage.getItem("karyahr-theme");document.documentElement.setAttribute("data-theme",t==="light"?"light":"dark");}catch(e){document.documentElement.setAttribute("data-theme","dark");}})();`;
+
+export default async function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   await headers();
   return (
-    <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable}`}>
+    <html
+      lang="en"
+      data-theme="dark"
+      className={`${inter.variable} ${jetbrainsMono.variable}`}
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+      </head>
       <body className="font-sans">
         <MotionProvider>
           <AppProviders>
