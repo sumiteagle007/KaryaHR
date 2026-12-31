@@ -23,6 +23,12 @@ import {
   WorkspaceRoleChecklist,
   type AssignableRole,
 } from "@/components/employees/workspace-role-checklist";
+import {
+  buildFullEditPayload,
+  canFullyEditEmployeeDetails,
+  EmployeeFullEditForm,
+  type EmployeeFullEditValues,
+} from "@/components/employees/employee-full-edit-form";
 
 interface CompHistory {
   id: string;
@@ -43,14 +49,28 @@ interface JobHistory {
 
 interface EmployeeDetail {
   id: string;
+  legal_entity_id: string;
   emp_code: string;
   first_name: string;
   last_name: string;
   work_email: string;
+  phone: string | null;
+  dob: string | null;
+  gender: string | null;
+  branch_id: string;
+  dept_id: string;
+  designation_id: string;
+  grade_id: string | null;
+  dotted_manager_id: string | null;
+  cost_center_id: string | null;
+  pay_group_id: string | null;
   employment_type: string;
+  employee_category: string | null;
   status: string;
   doj: string;
   probation_end_date: string | null;
+  contract_end_date: string | null;
+  custom_fields: Record<string, unknown>;
   membership_id: string | null;
   assigned_roles: string[];
   manager_id: string | null;
@@ -62,12 +82,75 @@ interface EmployeeDetail {
     pan?: string | null;
     aadhaar_last4?: string | null;
     uan?: string | null;
+    esic_no?: string | null;
     bank_account_masked?: string | null;
     bank_ifsc?: string | null;
+    bank_name?: string | null;
   } | null;
+  contacts: {
+    id: string;
+    record_type: string;
+    name: string;
+    relation: string;
+    phone: string | null;
+    nomination_pct: string | null;
+  }[];
   job_history: JobHistory[];
   compensation_history: CompHistory[] | null;
   documents: { id: string; doc_type: string; file_name: string; scan_status: string }[];
+}
+
+function toFullEditValues(emp: EmployeeDetail): EmployeeFullEditValues {
+  const customFields: Record<string, string> = {};
+  for (const [key, value] of Object.entries(emp.custom_fields ?? {})) {
+    customFields[key] = value == null ? "" : String(value);
+  }
+  return {
+    emp_code: emp.emp_code,
+    first_name: emp.first_name,
+    last_name: emp.last_name,
+    work_email: emp.work_email,
+    phone: emp.phone ?? "",
+    dob: emp.dob ?? "",
+    gender: emp.gender ?? "",
+    employment_type: emp.employment_type,
+    employee_category: emp.employee_category ?? "",
+    status: emp.status,
+    doj: emp.doj,
+    probation_end_date: emp.probation_end_date ?? "",
+    contract_end_date: emp.contract_end_date ?? "",
+    legal_entity_id: emp.legal_entity_id,
+    branch_id: emp.branch_id,
+    dept_id: emp.dept_id,
+    designation_id: emp.designation_id,
+    grade_id: emp.grade_id ?? "",
+    manager_id: emp.manager_id ?? "",
+    dotted_manager_id: emp.dotted_manager_id ?? "",
+    cost_center_id: emp.cost_center_id ?? "",
+    pay_group_id: emp.pay_group_id ?? "",
+    shift_id: emp.shift_id ?? "",
+    shift_effective_from: new Date().toISOString().slice(0, 10),
+    job_effective_from: new Date().toISOString().slice(0, 10),
+    job_change_reason: "transfer",
+    pan: emp.sensitive_data?.pan ?? "",
+    aadhaar: emp.sensitive_data?.aadhaar_last4 ?? "",
+    uan: emp.sensitive_data?.uan ?? "",
+    esic_no: emp.sensitive_data?.esic_no ?? "",
+    bank_account: "",
+    bank_ifsc: emp.sensitive_data?.bank_ifsc ?? "",
+    bank_name: emp.sensitive_data?.bank_name ?? "",
+    custom_fields: customFields,
+    contacts: (emp.contacts ?? []).map((contact) => ({
+      id: contact.id,
+      record_type: (["emergency", "dependent", "nominee"].includes(contact.record_type)
+        ? contact.record_type
+        : "emergency") as "emergency" | "dependent" | "nominee",
+      name: contact.name,
+      relation: contact.relation,
+      phone: contact.phone ?? "",
+      nomination_pct: contact.nomination_pct ?? "",
+    })),
+  };
 }
 
 export default function Employee360Page() {
@@ -90,12 +173,16 @@ export default function Employee360Page() {
   const [editManagerId, setEditManagerId] = React.useState("");
   const [editShiftId, setEditShiftId] = React.useState("");
   const [editShiftFrom, setEditShiftFrom] = React.useState("");
+  const [fullEditValues, setFullEditValues] = React.useState<EmployeeFullEditValues | null>(null);
 
+  const canFullyEdit = canFullyEditEmployeeDetails(me?.role_codes);
   const canEditManager = Boolean(
     me?.role_codes.some((role) =>
       ["company_owner", "company_admin", "dept_head", "hr_head", "hr_executive"].includes(role)
     )
   );
+  const canEditStatutory = Boolean(me?.sensitive_flags.includes("emp.statutory_ids.view"));
+  const canEditBank = Boolean(me?.sensitive_flags.includes("emp.bank.view"));
   const managersQ = useQuery({
     queryKey: ["employees", "picker", me?.tenant_id],
     enabled: Boolean(token && editOpen && canEditManager),
@@ -115,13 +202,17 @@ export default function Employee360Page() {
       apiFetch(`/employees/${params.id}`, {
         method: "PATCH",
         token,
-        body: JSON.stringify({
-          emp_code: editCode,
-          ...(canEditManager ? { manager_id: editManagerId || null } : {}),
-          ...(canEditManager && editShiftId
-            ? { shift_id: editShiftId, shift_effective_from: editShiftFrom || undefined }
-            : {}),
-        }),
+        body: JSON.stringify(
+          canFullyEdit && fullEditValues
+            ? buildFullEditPayload(fullEditValues)
+            : {
+                emp_code: editCode,
+                ...(canEditManager ? { manager_id: editManagerId || null } : {}),
+                ...(canEditManager && editShiftId
+                  ? { shift_id: editShiftId, shift_effective_from: editShiftFrom || undefined }
+                  : {}),
+              }
+        ),
       }),
     onSuccess: () => {
       setEditOpen(false);
@@ -279,7 +370,7 @@ export default function Employee360Page() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            {canEditManager && (
+            {(canFullyEdit || canEditManager) && (
               <Button
                 variant="outline"
                 onClick={() => {
@@ -287,6 +378,7 @@ export default function Employee360Page() {
                   setEditManagerId(emp.manager_id ?? "");
                   setEditShiftId(emp.shift_id ?? "");
                   setEditShiftFrom(new Date().toISOString().slice(0, 10));
+                  setFullEditValues(toFullEditValues(emp));
                   setEditOpen(true);
                 }}
               >
@@ -325,6 +417,26 @@ export default function Employee360Page() {
                 <div className="flex justify-between">
                   <dt className="text-[var(--karya-text-secondary)]">Employee Code</dt>
                   <dd className="font-mono font-medium">{emp.emp_code}</dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-[var(--karya-text-secondary)]">Phone</dt>
+                  <dd className="font-medium">{emp.phone ?? "—"}</dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-[var(--karya-text-secondary)]">Date of Birth</dt>
+                  <dd className="tabular-nums font-medium">{emp.dob ?? "—"}</dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-[var(--karya-text-secondary)]">Gender</dt>
+                  <dd className="font-medium">{emp.gender ?? "—"}</dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-[var(--karya-text-secondary)]">Category</dt>
+                  <dd className="font-medium">{emp.employee_category ?? "—"}</dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-[var(--karya-text-secondary)]">Contract Ends</dt>
+                  <dd className="tabular-nums font-medium">{emp.contract_end_date ?? "—"}</dd>
                 </div>
                 <div className="flex justify-between gap-3">
                   <dt className="text-[var(--karya-text-secondary)]">Reporting Manager</dt>
@@ -443,7 +555,21 @@ export default function Employee360Page() {
         )}
       </div>
 
-      <Drawer open={editOpen} onClose={() => setEditOpen(false)} title="Edit Employee">
+      <Drawer open={editOpen} onClose={() => setEditOpen(false)} title="Edit Employee" width={canFullyEdit ? "lg" : "md"}>
+        {canFullyEdit && fullEditValues ? (
+          <EmployeeFullEditForm
+            token={token}
+            tenantId={me?.tenant_id}
+            employeeId={emp.id}
+            values={fullEditValues}
+            canEditStatutory={canEditStatutory}
+            canEditBank={canEditBank}
+            saving={saveEdit.isPending}
+            onChange={setFullEditValues}
+            onCancel={() => setEditOpen(false)}
+            onSubmit={() => saveEdit.mutate()}
+          />
+        ) : (
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -503,6 +629,7 @@ export default function Employee360Page() {
             <Button type="submit" loading={saveEdit.isPending}>Save</Button>
           </div>
         </form>
+        )}
       </Drawer>
 
       <Drawer open={revDrawer} onClose={() => setRevDrawer(false)} title="Record Salary Revision">

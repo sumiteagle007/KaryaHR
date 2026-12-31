@@ -15,6 +15,31 @@ _EMP_CODE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{1,63}$")
 MANAGER_EDIT_ROLES = frozenset(
     {"company_owner", "company_admin", "dept_head", "hr_head", "hr_executive"}
 )
+# Full employee-detail edits. CEO is not a workspace role; Company Owner is the existing equivalent.
+# HR maps to HR Executive; HR Manager maps to HR Head.
+FULL_EMPLOYEE_EDIT_ROLES = frozenset({"company_owner", "hr_head", "hr_executive"})
+FULL_EMPLOYEE_EDIT_FIELDS = frozenset(
+    {
+        "work_email",
+        "dob",
+        "gender",
+        "employment_type",
+        "status",
+        "doj",
+        "probation_end_date",
+        "legal_entity_id",
+        "branch_id",
+        "dept_id",
+        "designation_id",
+        "grade_id",
+        "cost_center_id",
+        "pay_group_id",
+        "sensitive",
+        "contacts",
+        "job_effective_from",
+        "job_change_reason",
+    }
+)
 
 
 def normalize_emp_code(raw: str) -> str:
@@ -151,5 +176,7 @@ __all__ = [
     "validate_no_reporting_cycle",
     "normalize_emp_code",
     "MANAGER_EDIT_ROLES",
+    "FULL_EMPLOYEE_EDIT_ROLES",
+    "FULL_EMPLOYEE_EDIT_FIELDS",
     "validate_non_overlapping_effective_date",
 ]
