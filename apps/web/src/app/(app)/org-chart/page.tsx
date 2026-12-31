@@ -32,18 +32,29 @@ interface OrgNode {
 
 function nodeMatches(node: OrgNode, query: string): boolean {
   if (!query) return false;
-  const haystack = `${node.name} ${node.emp_code} ${node.designation} ${node.department}`.toLowerCase();
+  const haystack =
+    `${node.name} ${node.emp_code} ${node.designation} ${node.department}`.toLowerCase();
   return haystack.includes(query);
 }
 
 function subtreeMatches(node: OrgNode, query: string): boolean {
-  return nodeMatches(node, query) || node.children.some((child) => subtreeMatches(child, query));
+  return (
+    nodeMatches(node, query) ||
+    node.children.some((child) => subtreeMatches(child, query))
+  );
 }
 
-function subtreeWidth(node: OrgNode, collapsed: Set<string>, query: string): number {
+function subtreeWidth(
+  node: OrgNode,
+  collapsed: Set<string>,
+  query: string,
+): number {
   if (query && !subtreeMatches(node, query)) return 0;
   if (collapsed.has(node.id) || node.children.length === 0) return 1;
-  const width = node.children.reduce((sum, child) => sum + subtreeWidth(child, collapsed, query), 0);
+  const width = node.children.reduce(
+    (sum, child) => sum + subtreeWidth(child, collapsed, query),
+    0,
+  );
   return Math.max(1, width);
 }
 
@@ -53,7 +64,7 @@ function flatten(
   query: string,
   depth = 0,
   parentId: string | null = null,
-  xOffset = { value: 0 }
+  xOffset = { value: 0 },
 ): { nodes: Node[]; edges: Edge[] } {
   const flowNodes: Node[] = [];
   const edges: Edge[] = [];
@@ -71,21 +82,30 @@ function flatten(
       data: {
         label: (
           <div className="min-w-[200px] text-left">
-            <p className="text-[14px] font-semibold text-[var(--karya-text-primary)]">{node.name}</p>
-            <p className="font-mono text-[12px] text-[var(--karya-text-muted)]">{node.emp_code}</p>
-            <p className="text-[12px] text-[var(--karya-text-secondary)]">
+            <p className="text-[16px] leading-6 font-semibold text-[var(--karya-text-primary)]">
+              {node.name}
+            </p>
+            <p className="font-mono karya-caption text-[var(--karya-text-muted)]">
+              {node.emp_code}
+            </p>
+            <p className="karya-caption text-[var(--karya-text-secondary)]">
               {node.designation} · {node.department}
             </p>
-            <p className="mt-1 text-[12px] text-[var(--karya-text-muted)]">
-              {node.children.length} direct report{node.children.length === 1 ? "" : "s"}
+            <p className="mt-1 karya-caption text-[var(--karya-text-muted)]">
+              {node.children.length} direct report
+              {node.children.length === 1 ? "" : "s"}
             </p>
           </div>
         ),
       },
       style: {
-        border: highlighted ? "1px solid var(--karya-brand)" : "1px solid var(--karya-border-default)",
+        border: highlighted
+          ? "1px solid var(--karya-brand)"
+          : "1px solid var(--karya-border-default)",
         borderRadius: 12,
-        background: highlighted ? "var(--karya-brand-soft)" : "var(--karya-bg-surface)",
+        background: highlighted
+          ? "var(--karya-brand-soft)"
+          : "var(--karya-bg-surface)",
         padding: 10,
         width: 240,
       },
@@ -99,7 +119,14 @@ function flatten(
       });
     }
     if (!collapsed.has(node.id)) {
-      const child = flatten(node.children, collapsed, query, depth + 1, node.id, { value: childStart });
+      const child = flatten(
+        node.children,
+        collapsed,
+        query,
+        depth + 1,
+        node.id,
+        { value: childStart },
+      );
       flowNodes.push(...child.nodes);
       edges.push(...child.edges);
     }
@@ -119,7 +146,8 @@ function OrgTreeNode({
   onToggle: (id: string) => void;
 }) {
   const hasChildren = node.children.length > 0;
-  const isOpen = expanded.has(node.id) || (query.length > 0 && subtreeMatches(node, query));
+  const isOpen =
+    expanded.has(node.id) || (query.length > 0 && subtreeMatches(node, query));
   const highlighted = nodeMatches(node, query);
 
   return (
@@ -132,25 +160,29 @@ function OrgTreeNode({
         {hasChildren ? (
           <button
             type="button"
-            aria-label={isOpen ? `Collapse ${node.name}` : `Expand ${node.name}`}
+            aria-label={
+              isOpen ? `Collapse ${node.name}` : `Expand ${node.name}`
+            }
             onClick={() => onToggle(node.id)}
-            className="mt-0.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border-0 bg-transparent p-0 text-[var(--karya-text-muted)] hover:bg-[var(--karya-bg-subtle)] md:h-8 md:w-8"
+            className="mt-1 inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border-0 bg-transparent p-0 text-[var(--karya-text-muted)] hover:bg-[var(--karya-bg-subtle)] md:h-8 md:w-8"
           >
             {isOpen ? <CaretDown size={16} /> : <CaretRight size={16} />}
           </button>
         ) : (
-          <span className="inline-block h-11 w-11 shrink-0 md:h-8 md:w-8" />
+          <span className="inline-block h-12 w-12 shrink-0 md:h-8 md:w-8" />
         )}
         <div className="min-w-0">
-          <p className="text-[14px] font-medium">
+          <p className="text-[16px] leading-6 font-medium">
             {node.name}{" "}
-            <span className="font-mono text-[12px] text-[var(--karya-text-muted)]">{node.emp_code}</span>
+            <span className="font-mono karya-caption text-[var(--karya-text-muted)]">
+              {node.emp_code}
+            </span>
           </p>
-          <p className="text-[12px] text-[var(--karya-text-secondary)]">
+          <p className="karya-caption text-[var(--karya-text-secondary)]">
             {node.designation} · {node.department}
           </p>
           {node.manager_inactive && (
-            <p className="text-[12px] text-[var(--karya-warning-fg)]">
+            <p className="karya-caption text-[var(--karya-warning-fg)]">
               Reporting manager is inactive. Reassign this employee.
             </p>
           )}
@@ -195,7 +227,7 @@ export default function OrgChartPage() {
   const normalized = query.trim().toLowerCase();
   const graph = React.useMemo(
     () => flatten(chartQ.data ?? [], collapsed, normalized),
-    [chartQ.data, collapsed, normalized]
+    [chartQ.data, collapsed, normalized],
   );
 
   const collectIds = () => {
@@ -219,13 +251,16 @@ export default function OrgChartPage() {
         />
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
           <div className="relative w-full sm:min-w-[220px] sm:max-w-md sm:flex-1">
-            <MagnifyingGlass className="pointer-events-none absolute left-3 top-3 text-[var(--karya-text-muted)]" size={16} />
+            <MagnifyingGlass
+              className="pointer-events-none absolute left-3 top-3 text-[var(--karya-text-muted)]"
+              size={16}
+            />
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search people"
               aria-label="Search org chart"
-              className="h-10 w-full rounded-lg border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] pl-9 pr-3 text-[14px]"
+              className="h-10 w-full karya-glass-1 rounded-[var(--karya-radius-sm)] pl-9 pr-3 text-[16px] leading-6"
             />
           </div>
           <Button

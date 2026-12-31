@@ -11,7 +11,11 @@ export function HomeSessionGate() {
 
   useEffect(() => {
     if (!isLoading && token) {
-      router.replace(readAccessTokenType(token) === "platform_access" ? "/platform" : "/dashboard");
+      router.replace(
+        readAccessTokenType(token) === "platform_access"
+          ? "/platform"
+          : "/dashboard",
+      );
     }
   }, [token, isLoading, router]);
 
@@ -20,10 +24,10 @@ export function HomeSessionGate() {
   }
 
   return (
-    <main className="fixed inset-0 z-50 flex min-h-screen items-center justify-center bg-[#12082a] p-6">
-      <div className="w-full max-w-sm space-y-3">
-        <Skeleton className="h-8 w-40 bg-white/10" />
-        <Skeleton className="h-24 w-full bg-white/10" />
+    <main className="fixed inset-0 z-50 flex min-h-screen items-center justify-center bg-[var(--karya-bg-canvas)] p-6">
+      <div className="w-full max-w-sm space-y-4">
+        <Skeleton className="h-10 w-40" />
+        <Skeleton className="h-24 w-full" />
       </div>
     </main>
   );

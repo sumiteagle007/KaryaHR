@@ -54,12 +54,18 @@ export default function InboxPage() {
   const [tab, setTab] = React.useState("all");
   const [entityFilter, setEntityFilter] = React.useState<string | null>(null);
   const [selected, setSelected] = React.useState<Record<string, boolean>>({});
-  const [rejectRemarks, setRejectRemarks] = React.useState<Record<string, string>>({});
+  const [rejectRemarks, setRejectRemarks] = React.useState<
+    Record<string, string>
+  >({});
   const [activeId, setActiveId] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     const type = new URLSearchParams(window.location.search).get("type");
-    if (type === "leave_request" || type === "attendance_regularization" || type === "od_request") {
+    if (
+      type === "leave_request" ||
+      type === "attendance_regularization" ||
+      type === "od_request"
+    ) {
       setEntityFilter(type);
       setTab("approvals");
     }
@@ -126,7 +132,8 @@ export default function InboxPage() {
   const selectedIds = Object.entries(selected)
     .filter(([, checked]) => checked)
     .map(([id]) => id);
-  const activeItem = filtered.find((item) => item.task_id === activeId) ?? filtered[0] ?? null;
+  const activeItem =
+    filtered.find((item) => item.task_id === activeId) ?? filtered[0] ?? null;
 
   const filterTabs = [
     { id: "all", label: "All" },
@@ -157,7 +164,10 @@ export default function InboxPage() {
           }
           actions={
             selectedIds.length > 0 ? (
-              <Button loading={bulkMutation.isPending} onClick={() => bulkMutation.mutate(selectedIds)}>
+              <Button
+                loading={bulkMutation.isPending}
+                onClick={() => bulkMutation.mutate(selectedIds)}
+              >
                 Approve selected ({selectedIds.length})
               </Button>
             ) : undefined
@@ -178,7 +188,7 @@ export default function InboxPage() {
                   setTab("all");
                 }
               }}
-              className={`min-h-11 shrink-0 rounded-full border px-3 text-[13px] ${
+              className={`min-h-12 shrink-0 rounded-full border px-3 text-[16px] leading-6 ${
                 (item.id === "all" && !entityFilter) || entityFilter === item.id
                   ? "border-[var(--karya-brand)] bg-[var(--karya-brand-soft)] text-[var(--karya-brand)]"
                   : "border-[var(--karya-border-default)] text-[var(--karya-text-secondary)]"
@@ -247,8 +257,10 @@ export default function InboxPage() {
                     />
                   )}
                   <span className="min-w-0">
-                    <span className="block text-[14px] font-semibold">{item.title}</span>
-                    <span className="mt-1 block text-[12px] text-[var(--karya-text-secondary)]">
+                    <span className="block text-[16px] leading-6 font-semibold">
+                      {item.title}
+                    </span>
+                    <span className="mt-1 block karya-caption text-[var(--karya-text-secondary)]">
                       {item.subtitle}
                     </span>
                   </span>
@@ -260,10 +272,16 @@ export default function InboxPage() {
               <Card>
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="karya-section-title">{activeItem.title}</h2>
-                  <StatusBadge tone={prioTone[activeItem.priority]}>{activeItem.aging_label}</StatusBadge>
-                  <StatusBadge tone="neutral">{formatLabel(activeItem.entity_type)}</StatusBadge>
+                  <StatusBadge tone={prioTone[activeItem.priority]}>
+                    {activeItem.aging_label}
+                  </StatusBadge>
+                  <StatusBadge tone="neutral">
+                    {formatLabel(activeItem.entity_type)}
+                  </StatusBadge>
                 </div>
-                <p className="mt-2 text-[14px] text-[var(--karya-text-secondary)]">{activeItem.subtitle}</p>
+                <p className="mt-2 text-[16px] leading-6 text-[var(--karya-text-secondary)]">
+                  {activeItem.subtitle}
+                </p>
                 {activeItem.instance_id ? (
                   <div className="mt-4 space-y-3">
                     <input
@@ -272,10 +290,11 @@ export default function InboxPage() {
                       onChange={(event) =>
                         setRejectRemarks((prev) => ({
                           ...prev,
-                          [activeItem.instance_id as string]: event.target.value,
+                          [activeItem.instance_id as string]:
+                            event.target.value,
                         }))
                       }
-                      className="h-10 w-full rounded-lg border border-[var(--karya-border-default)] px-3 text-[13px]"
+                      className="h-10 w-full rounded-lg border border-[var(--karya-border-default)] px-3 text-[16px] leading-6"
                     />
                     <div className="flex flex-wrap gap-2">
                       <Button
@@ -284,7 +303,9 @@ export default function InboxPage() {
                           decideMutation.mutate({
                             instanceId: activeItem.instance_id as string,
                             decision: "reject",
-                            remarks: rejectRemarks[activeItem.instance_id as string] || "Rejected",
+                            remarks:
+                              rejectRemarks[activeItem.instance_id as string] ||
+                              "Rejected",
                           })
                         }
                       >
@@ -312,7 +333,7 @@ export default function InboxPage() {
                       router.push(
                         activeItem.entity_type === "employee"
                           ? `/employees/${activeItem.entity_id}`
-                          : "/employees"
+                          : "/employees",
                       )
                     }
                   >

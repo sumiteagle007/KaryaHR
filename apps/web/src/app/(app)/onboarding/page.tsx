@@ -2,7 +2,13 @@
 
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Laptop, Plus, ShieldAlert, UserPlus } from "lucide-react";
+import {
+  CheckCircle2,
+  Laptop,
+  Plus,
+  ShieldAlert,
+  UserPlus,
+} from "lucide-react";
 import { apiFetch, ApiError } from "@/lib/api-client";
 import { useAuth } from "@/lib/auth-context";
 import { AppShell } from "@/components/layout/app-shell";
@@ -73,7 +79,9 @@ interface PickerEmployee {
 }
 
 function todayIso(): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(
+    new Date(),
+  );
 }
 
 interface DisciplinaryRow {
@@ -92,7 +100,9 @@ function inviteStatusText(result: {
   invite_email_error?: string | null;
 }): string {
   if (result.invite_email_status === "sent") {
-    return result.email ? `KYC invitation emailed to ${result.email}.` : "KYC invitation emailed.";
+    return result.email
+      ? `KYC invitation emailed to ${result.email}.`
+      : "KYC invitation emailed.";
   }
   if (result.invite_email_status === "logged") {
     return "KYC invitation saved. Email is logged locally until SES is enabled.";
@@ -121,7 +131,7 @@ export default function OnboardingPage() {
   const canManagePreJoiners = Boolean(me?.permissions.includes("emp.create"));
   const canManageAssets = Boolean(me?.permissions.includes("emp.create"));
   const canViewDisciplinary = Boolean(
-    me?.role_codes.some((r) => r === "company_owner" || r === "hr_head")
+    me?.role_codes.some((r) => r === "company_owner" || r === "hr_head"),
   );
   const [tab, setTab] = React.useState("tasks");
   const [inviteOpen, setInviteOpen] = React.useState(false);
@@ -151,44 +161,56 @@ export default function OnboardingPage() {
   const entitiesQ = useQuery({
     queryKey: ["org", "legal-entities", me?.tenant_id],
     enabled: Boolean(token && inviteOpen),
-    queryFn: () => apiFetch<{ id: string; name: string }[]>("/org/legal-entities", { token }),
+    queryFn: () =>
+      apiFetch<{ id: string; name: string }[]>("/org/legal-entities", {
+        token,
+      }),
   });
   const branchesQ = useQuery({
     queryKey: ["org", "branches", me?.tenant_id],
     enabled: Boolean(token && inviteOpen),
-    queryFn: () => apiFetch<{ id: string; name: string }[]>("/org/branches", { token }),
+    queryFn: () =>
+      apiFetch<{ id: string; name: string }[]>("/org/branches", { token }),
   });
   const deptsQ = useQuery({
     queryKey: ["org", "departments", me?.tenant_id],
     enabled: Boolean(token && inviteOpen),
-    queryFn: () => apiFetch<{ id: string; name: string }[]>("/org/departments", { token }),
+    queryFn: () =>
+      apiFetch<{ id: string; name: string }[]>("/org/departments", { token }),
   });
   const desigsQ = useQuery({
     queryKey: ["org", "designations", me?.tenant_id],
     enabled: Boolean(token && inviteOpen),
-    queryFn: () => apiFetch<{ id: string; name: string }[]>("/org/designations", { token }),
+    queryFn: () =>
+      apiFetch<{ id: string; name: string }[]>("/org/designations", { token }),
   });
   const empsQ = useQuery({
     queryKey: ["employees", "asset-picker", me?.tenant_id],
     enabled: Boolean(token && assetOpen),
-    queryFn: () => apiFetch<PickerEmployee[]>("/employees/picker?active_only=true", { token }),
+    queryFn: () =>
+      apiFetch<PickerEmployee[]>("/employees/picker?active_only=true", {
+        token,
+      }),
   });
   const assetTypesQ = useQuery({
     queryKey: ["onboarding", "asset-types", me?.tenant_id],
     enabled: Boolean(token && (assetOpen || tab === "assets")),
-    queryFn: () => apiFetch<AssetTypeRow[]>("/onboarding/asset-types", { token }),
+    queryFn: () =>
+      apiFetch<AssetTypeRow[]>("/onboarding/asset-types", { token }),
   });
 
   const pjQ = useQuery({
     queryKey: ["onboarding", "pre-joiners", me?.tenant_id],
     enabled: Boolean(token && canManagePreJoiners),
-    queryFn: () => apiFetch<PreJoinerRow[]>("/onboarding/pre-joiners", { token }),
+    queryFn: () =>
+      apiFetch<PreJoinerRow[]>("/onboarding/pre-joiners", { token }),
   });
 
   const tasksQ = useQuery({
     queryKey: ["onboarding", "tasks", me?.tenant_id],
     enabled: Boolean(token && tab === "tasks"),
-    queryFn: () => apiFetch<OnboardingTaskRow[]>("/onboarding/tasks", { token }),
+    queryFn: () =>
+      apiFetch<OnboardingTaskRow[]>("/onboarding/tasks", { token }),
   });
 
   const assetsQ = useQuery({
@@ -200,17 +222,22 @@ export default function OnboardingPage() {
   const discQ = useQuery({
     queryKey: ["onboarding", "disciplinary", me?.tenant_id],
     enabled: Boolean(token && canViewDisciplinary && tab === "disciplinary"),
-    queryFn: () => apiFetch<DisciplinaryRow[]>("/onboarding/disciplinary", { token }),
+    queryFn: () =>
+      apiFetch<DisciplinaryRow[]>("/onboarding/disciplinary", { token }),
   });
 
   const convertMut = useMutation({
     mutationFn: (id: string) =>
-      apiFetch(`/onboarding/pre-joiners/${id}/convert`, { method: "POST", token }),
+      apiFetch(`/onboarding/pre-joiners/${id}/convert`, {
+        method: "POST",
+        token,
+      }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["onboarding"] });
       pushToast({
         tone: "success",
-        title: "Converted to Employee & auto-spawned HR/IT/Manager onboarding checklists.",
+        title:
+          "Converted to Employee & auto-spawned HR/IT/Manager onboarding checklists.",
       });
     },
     onError: (err: unknown) => {
@@ -256,7 +283,9 @@ export default function OnboardingPage() {
       setPjEmail("");
       setInviteLink(result.invite_url ?? null);
       setInviteNotice(inviteStatusText(result));
-      void queryClient.invalidateQueries({ queryKey: ["onboarding", "pre-joiners"] });
+      void queryClient.invalidateQueries({
+        queryKey: ["onboarding", "pre-joiners"],
+      });
       pushToast({
         tone: result.invite_email_status === "failed" ? "error" : "success",
         title: inviteStatusText(result),
@@ -266,11 +295,16 @@ export default function OnboardingPage() {
 
   const resendPjMut = useMutation({
     mutationFn: (id: string) =>
-      apiFetch<InviteResult>(`/onboarding/pre-joiners/${id}/resend`, { method: "POST", token }),
+      apiFetch<InviteResult>(`/onboarding/pre-joiners/${id}/resend`, {
+        method: "POST",
+        token,
+      }),
     onSuccess: (result) => {
       setInviteLink(result.invite_url ?? null);
       setInviteNotice(inviteStatusText(result));
-      void queryClient.invalidateQueries({ queryKey: ["onboarding", "pre-joiners"] });
+      void queryClient.invalidateQueries({
+        queryKey: ["onboarding", "pre-joiners"],
+      });
       pushToast({
         tone: result.invite_email_status === "failed" ? "error" : "success",
         title: inviteStatusText(result),
@@ -279,7 +313,10 @@ export default function OnboardingPage() {
     onError: (err) => {
       pushToast({
         tone: "error",
-        title: err instanceof ApiError ? err.message : "Could not resend the invitation.",
+        title:
+          err instanceof ApiError
+            ? err.message
+            : "Could not resend the invitation.",
       });
     },
   });
@@ -303,8 +340,13 @@ export default function OnboardingPage() {
       setAssetReturnDate("");
       setAssetEmpId("");
       setTab("assets");
-      void queryClient.invalidateQueries({ queryKey: ["onboarding", "assets"] });
-      pushToast({ tone: "success", title: "Company asset allocated to employee." });
+      void queryClient.invalidateQueries({
+        queryKey: ["onboarding", "assets"],
+      });
+      pushToast({
+        tone: "success",
+        title: "Company asset allocated to employee.",
+      });
     },
   });
 
@@ -318,8 +360,12 @@ export default function OnboardingPage() {
           />
           <div className="flex flex-wrap gap-2">
             {canManageAssets && (
-              <Button size="sm" variant="outline" onClick={() => setAssetOpen(true)}>
-                <span className="inline-flex items-center gap-1.5">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setAssetOpen(true)}
+              >
+                <span className="inline-flex items-center gap-2">
                   <Laptop className="h-4 w-4 shrink-0" />
                   <span>Allocate Asset</span>
                 </span>
@@ -327,7 +373,7 @@ export default function OnboardingPage() {
             )}
             {canManagePreJoiners && (
               <Button size="sm" onClick={() => setInviteOpen(true)}>
-                <span className="inline-flex items-center gap-1.5">
+                <span className="inline-flex items-center gap-2">
                   <Plus className="h-4 w-4 shrink-0" />
                   <span>Invite Pre-Joiner</span>
                 </span>
@@ -341,20 +387,30 @@ export default function OnboardingPage() {
           onChange={setTab}
           items={[
             ...(canManagePreJoiners
-              ? [{ id: "prejoiners", label: "Pre-Joiner KYC", count: pjQ.data?.length ?? 0 }]
+              ? [
+                  {
+                    id: "prejoiners",
+                    label: "Pre-Joiner KYC",
+                    count: pjQ.data?.length ?? 0,
+                  },
+                ]
               : []),
             { id: "tasks", label: "Checklists" },
             { id: "assets", label: "Asset Register" },
-            ...(canViewDisciplinary ? [{ id: "disciplinary", label: "Disciplinary Vault" }] : []),
+            ...(canViewDisciplinary
+              ? [{ id: "disciplinary", label: "Disciplinary Vault" }]
+              : []),
           ]}
         />
 
         {tab === "prejoiners" && inviteNotice && (
           <Card>
-            <p className="text-[13px] text-[var(--karya-text-secondary)]">{inviteNotice}</p>
+            <p className="text-[16px] leading-6 text-[var(--karya-text-secondary)]">
+              {inviteNotice}
+            </p>
             {inviteLink && (
               <div className="mt-3 flex flex-wrap items-center gap-2">
-                <code className="max-w-full break-all rounded-[var(--karya-radius-sm)] bg-[var(--karya-bg-subtle)] px-2 py-1 text-[12px]">
+                <code className="max-w-full break-all rounded-[var(--karya-radius-sm)] bg-[var(--karya-bg-subtle)] px-2 py-1 karya-caption">
                   {inviteLink}
                 </code>
                 <Button
@@ -362,7 +418,10 @@ export default function OnboardingPage() {
                   variant="outline"
                   onClick={() => {
                     void navigator.clipboard.writeText(inviteLink);
-                    pushToast({ tone: "success", title: "Invite link copied." });
+                    pushToast({
+                      tone: "success",
+                      title: "Invite link copied.",
+                    });
                   }}
                 >
                   Copy link
@@ -375,21 +434,23 @@ export default function OnboardingPage() {
         {tab === "prejoiners" && (
           <Card className="divide-y divide-[var(--karya-border-default)]">
             {(pjQ.data ?? []).length === 0 ? (
-              <div className="p-8 text-center text-[13px] text-[var(--karya-text-muted)]">
+              <div className="p-8 text-center text-[16px] leading-6 text-[var(--karya-text-muted)]">
                 No Pre-Joiners invited yet.
               </div>
             ) : (
               (pjQ.data ?? []).map((p) => (
                 <div
                   key={p.id}
-                  className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="min-w-0">
-                    <div className="font-medium text-[14px]">{p.full_name}</div>
-                    <div className="break-words text-[12px] text-[var(--karya-text-secondary)]">
+                    <div className="font-medium text-[16px] leading-6">
+                      {p.full_name}
+                    </div>
+                    <div className="break-words karya-caption text-[var(--karya-text-secondary)]">
                       {p.email} • Expected DOJ: {p.expected_doj}
                     </div>
-                    <div className="text-[12px] text-[var(--karya-text-muted)]">
+                    <div className="karya-caption text-[var(--karya-text-muted)]">
                       {p.invite_email_status === "sent"
                         ? "Invite email sent"
                         : p.invite_email_status === "failed"
@@ -399,8 +460,10 @@ export default function OnboardingPage() {
                             : "Invite email pending"}
                     </div>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <StatusBadge tone={pjTone[p.status] ?? "neutral"}>{formatLabel(p.status)}</StatusBadge>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <StatusBadge tone={pjTone[p.status] ?? "neutral"}>
+                      {formatLabel(p.status)}
+                    </StatusBadge>
                     {p.status !== "converted" && (
                       <Button
                         size="sm"
@@ -419,7 +482,7 @@ export default function OnboardingPage() {
                         loading={convertMut.isPending}
                         onClick={() => convertMut.mutate(p.id)}
                       >
-                        <span className="inline-flex items-center gap-1.5">
+                        <span className="inline-flex items-center gap-2">
                           <UserPlus className="h-3.5 w-3.5 shrink-0" />
                           <span>Convert to Employee</span>
                         </span>
@@ -435,16 +498,22 @@ export default function OnboardingPage() {
         {tab === "tasks" && (
           <Card className="divide-y divide-[var(--karya-border-default)]">
             {(tasksQ.data ?? []).length === 0 ? (
-              <div className="p-8 text-center text-[13px] text-[var(--karya-text-muted)]">
+              <div className="p-8 text-center text-[16px] leading-6 text-[var(--karya-text-muted)]">
                 No onboarding checklist tasks yet.
               </div>
             ) : (
               (tasksQ.data ?? []).map((t) => (
-                <div key={t.id} className="flex items-center justify-between px-4 py-3">
+                <div
+                  key={t.id}
+                  className="flex items-center justify-between px-4 py-3"
+                >
                   <div>
-                    <div className="font-medium text-[14px]">{t.title}</div>
-                    <div className="text-[12px] text-[var(--karya-text-secondary)]">
-                      Owner: {formatLabel(t.category)} • Due: {t.due_date ?? "—"}
+                    <div className="font-medium text-[16px] leading-6">
+                      {t.title}
+                    </div>
+                    <div className="karya-caption text-[var(--karya-text-secondary)]">
+                      Owner: {formatLabel(t.category)} • Due:{" "}
+                      {t.due_date ?? "—"}
                     </div>
                   </div>
                   {t.completed_at ? (
@@ -470,23 +539,33 @@ export default function OnboardingPage() {
         {tab === "assets" && (
           <Card className="divide-y divide-[var(--karya-border-default)]">
             {(assetsQ.data ?? []).length === 0 ? (
-              <div className="p-8 text-center text-[13px] text-[var(--karya-text-muted)]">
+              <div className="p-8 text-center text-[16px] leading-6 text-[var(--karya-text-muted)]">
                 No company assets allocated yet.
               </div>
             ) : (
               (assetsQ.data ?? []).map((a) => (
-                <div key={a.id} className="flex items-center justify-between px-4 py-3 text-[13px]">
+                <div
+                  key={a.id}
+                  className="flex items-center justify-between px-4 py-3 text-[16px] leading-6"
+                >
                   <div>
                     <div className="font-medium">
-                      {a.asset_type} — <span className="font-mono text-[12px]">{a.serial_no}</span>
+                      {a.asset_type} —{" "}
+                      <span className="font-mono karya-caption">
+                        {a.serial_no}
+                      </span>
                     </div>
-                    <div className="text-[12px] text-[var(--karya-text-secondary)]">
+                    <div className="karya-caption text-[var(--karya-text-secondary)]">
                       {a.emp_name} ({a.emp_code}) • Issued {a.issued_date}
                       {a.returned_date ? ` • Returned ${a.returned_date}` : ""}
-                      {a.created_by_name ? ` • Entry by ${a.created_by_name}` : ""}
+                      {a.created_by_name
+                        ? ` • Entry by ${a.created_by_name}`
+                        : ""}
                     </div>
                   </div>
-                  <StatusBadge tone={pjTone[a.status] ?? "neutral"}>{formatLabel(a.status)}</StatusBadge>
+                  <StatusBadge tone={pjTone[a.status] ?? "neutral"}>
+                    {formatLabel(a.status)}
+                  </StatusBadge>
                 </div>
               ))
             )}
@@ -495,24 +574,31 @@ export default function OnboardingPage() {
 
         {tab === "disciplinary" && canViewDisciplinary && (
           <Card className="divide-y divide-[var(--karya-border-default)]">
-            <div className="flex items-center gap-2 bg-red-50/70 px-4 py-2.5 text-[12px] font-medium text-red-900">
+            <div className="flex items-center gap-2 bg-red-50/70 px-4 py-3 karya-caption font-medium text-red-900">
               <ShieldAlert className="h-4 w-4" />
-              <span>Strictly Restricted Vault — Visible only to HR Head &amp; Company Owner.</span>
+              <span>
+                Strictly Restricted Vault — Visible only to HR Head &amp;
+                Company Owner.
+              </span>
             </div>
             {(discQ.data ?? []).length === 0 ? (
-              <div className="p-8 text-center text-[13px] text-[var(--karya-text-muted)]">
+              <div className="p-8 text-center text-[16px] leading-6 text-[var(--karya-text-muted)]">
                 No disciplinary or compliance records logged.
               </div>
             ) : (
               (discQ.data ?? []).map((d) => (
-                <div key={d.id} className="px-4 py-3 text-[13px]">
+                <div key={d.id} className="px-4 py-3 text-[16px] leading-6">
                   <div className="flex items-center justify-between">
                     <span className="font-semibold">
                       {d.emp_name} ({d.emp_code}) — {formatLabel(d.record_type)}
                     </span>
-                    <StatusBadge tone="warning">{formatLabel(d.status)}</StatusBadge>
+                    <StatusBadge tone="warning">
+                      {formatLabel(d.status)}
+                    </StatusBadge>
                   </div>
-                  <p className="mt-1 text-[12px] text-[var(--karya-text-secondary)]">{d.summary}</p>
+                  <p className="mt-1 karya-caption text-[var(--karya-text-secondary)]">
+                    {d.summary}
+                  </p>
                 </div>
               ))
             )}
@@ -520,7 +606,11 @@ export default function OnboardingPage() {
         )}
       </div>
 
-      <Drawer open={inviteOpen} onClose={() => setInviteOpen(false)} title="Invite Pre-Joiner for KYC">
+      <Drawer
+        open={inviteOpen}
+        onClose={() => setInviteOpen(false)}
+        title="Invite Pre-Joiner for KYC"
+      >
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -556,11 +646,13 @@ export default function OnboardingPage() {
               required
               value={pjBranchId}
               onChange={(e) => setPjBranchId(e.target.value)}
-              className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-2 text-[13px]"
+              className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-2 text-[16px] leading-6"
             >
               <option value="">Select Branch*</option>
               {(branchesQ.data ?? []).map((b) => (
-                <option key={b.id} value={b.id}>{b.name}</option>
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
               ))}
             </select>
             <select
@@ -568,11 +660,13 @@ export default function OnboardingPage() {
               required
               value={pjDeptId}
               onChange={(e) => setPjDeptId(e.target.value)}
-              className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-2 text-[13px]"
+              className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-2 text-[16px] leading-6"
             >
               <option value="">Select Dept*</option>
               {(deptsQ.data ?? []).map((d) => (
-                <option key={d.id} value={d.id}>{d.name}</option>
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
               ))}
             </select>
             <select
@@ -580,22 +674,32 @@ export default function OnboardingPage() {
               required
               value={pjDesigId}
               onChange={(e) => setPjDesigId(e.target.value)}
-              className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-2 text-[13px]"
+              className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-2 text-[16px] leading-6"
             >
               <option value="">Select Role*</option>
               {(desigsQ.data ?? []).map((ds) => (
-                <option key={ds.id} value={ds.id}>{ds.name}</option>
+                <option key={ds.id} value={ds.id}>
+                  {ds.name}
+                </option>
               ))}
             </select>
           </div>
           <div className="flex justify-end gap-2 pt-2">
-            <Button variant="outline" onClick={() => setInviteOpen(false)}>Cancel</Button>
-            <Button type="submit" loading={invitePjMut.isPending}>Send KYC Invite</Button>
+            <Button variant="outline" onClick={() => setInviteOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={invitePjMut.isPending}>
+              Send KYC Invite
+            </Button>
           </div>
         </form>
       </Drawer>
 
-      <Drawer open={assetOpen} onClose={() => setAssetOpen(false)} title="Allocate Company Asset">
+      <Drawer
+        open={assetOpen}
+        onClose={() => setAssetOpen(false)}
+        title="Allocate Company Asset"
+      >
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -615,14 +719,14 @@ export default function OnboardingPage() {
             }))}
             onChange={setAssetEmpId}
           />
-          <div className="flex flex-col gap-1.5">
-            <label className="text-[13px] font-medium">Asset *</label>
+          <div className="flex flex-col gap-2">
+            <label className="text-[16px] leading-6 font-medium">Asset *</label>
             <select
               aria-label="Asset"
               required
               value={assetType}
               onChange={(e) => setAssetType(e.target.value)}
-              className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[14px]"
+              className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[16px] leading-6"
             >
               <option value="">Select asset...</option>
               {(assetTypesQ.data ?? []).map((item) => (
@@ -660,8 +764,12 @@ export default function OnboardingPage() {
             helperText="Captured automatically from your login."
           />
           <div className="flex justify-end gap-2 pt-2">
-            <Button variant="outline" onClick={() => setAssetOpen(false)}>Cancel</Button>
-            <Button type="submit" loading={issueAssetMut.isPending}>Allocate Asset</Button>
+            <Button variant="outline" onClick={() => setAssetOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={issueAssetMut.isPending}>
+              Allocate Asset
+            </Button>
           </div>
         </form>
       </Drawer>

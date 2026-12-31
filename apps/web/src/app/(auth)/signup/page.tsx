@@ -59,7 +59,8 @@ export default function SignupPage() {
   const sessionQ = useQuery({
     queryKey: ["platform", "session", token],
     enabled: Boolean(token) && isPlatformSession,
-    queryFn: () => apiFetch<PlatformSession>("/platform/console/session", { token }),
+    queryFn: () =>
+      apiFetch<PlatformSession>("/platform/console/session", { token }),
     retry: false,
   });
 
@@ -89,7 +90,7 @@ export default function SignupPage() {
             ...values,
             gstin: values.gstin?.trim() || undefined,
           }),
-        }
+        },
       );
       pushToast({
         tone: "success",
@@ -99,12 +100,20 @@ export default function SignupPage() {
       router.replace("/platform/workspaces");
     } catch (err) {
       setServerError(
-        err instanceof ApiError ? err.message : "Could not complete workspace signup."
+        err instanceof ApiError
+          ? err.message
+          : "Could not complete workspace signup.",
       );
     }
   };
 
-  if (isLoading || !token || !isPlatformSession || sessionQ.isLoading || !sessionQ.data) {
+  if (
+    isLoading ||
+    !token ||
+    !isPlatformSession ||
+    sessionQ.isLoading ||
+    !sessionQ.data
+  ) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-[var(--karya-bg-canvas)] px-4 py-12 text-[var(--karya-text-secondary)]">
         Checking Platform owner access…
@@ -119,11 +128,12 @@ export default function SignupPage() {
           <div className="mb-4 flex justify-center">
             <KaryaLogo href="/platform" priority className="h-12" />
           </div>
-          <h1 className="text-[24px] font-semibold tracking-tight text-[var(--karya-text-primary)]">
+          <h1 className="karya-page-title font-semibold tracking-tight text-[var(--karya-text-primary)]">
             Create a KaryaHR workspace
           </h1>
-          <p className="mt-1 text-[14px] text-[var(--karya-text-secondary)]">
-            Platform owners provision a new company workspace, owner login, and 14-day trial.
+          <p className="mt-1 text-[16px] leading-6 text-[var(--karya-text-secondary)]">
+            Platform owners provision a new company workspace, owner login, and
+            14-day trial.
           </p>
         </div>
 
@@ -131,14 +141,21 @@ export default function SignupPage() {
           {serverError && (
             <div
               role="alert"
-              className="mb-4 flex items-start gap-2 rounded-[var(--karya-radius-sm)] border border-[var(--karya-danger-border)] bg-[var(--karya-danger-bg)] p-3 text-[13px] text-[var(--karya-danger-fg)]"
+              className="mb-4 flex items-start gap-2 rounded-[var(--karya-radius-sm)] border border-[var(--karya-danger-border)] bg-[var(--karya-danger-bg)] p-3 text-[16px] leading-6 text-[var(--karya-danger-fg)]"
             >
-              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <ShieldAlert
+                className="mt-1 h-4 w-4 shrink-0"
+                aria-hidden="true"
+              />
               <span>{serverError}</span>
             </div>
           )}
 
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+          <form
+            onSubmit={handleSubmit(onSubmit)}
+            className="space-y-4"
+            noValidate
+          >
             <div className="grid gap-4 sm:grid-cols-2">
               <Input
                 label="Company Legal Name"
@@ -184,34 +201,48 @@ export default function SignupPage() {
             />
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <div className="flex flex-col gap-1.5">
+              <div className="flex flex-col gap-2">
                 <label
                   htmlFor="plan_code"
-                  className="text-[13px] font-medium text-[var(--karya-text-primary)]"
+                  className="text-[16px] leading-6 font-medium text-[var(--karya-text-primary)]"
                 >
                   Subscription Plan
                 </label>
                 <select
                   id="plan_code"
-                  className="h-10 w-full truncate rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[14px]"
+                  className="h-10 w-full truncate rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[16px] leading-6"
                   {...register("plan_code")}
                 >
-                  <option value="starter">Starter — ₹1,999/mo (+₹69/emp)</option>
+                  <option value="starter">
+                    Starter — ₹1,999/mo (+₹69/emp)
+                  </option>
                   <option value="growth">Growth — ₹3,999/mo (+₹99/emp)</option>
                   <option value="scale">Scale — ₹6,999/mo (+₹149/emp)</option>
                 </select>
               </div>
-              <Input label="Company GSTIN (Optional)" placeholder="27AAACA1234A1Z5" {...register("gstin")} />
+              <Input
+                label="Company GSTIN (Optional)"
+                placeholder="27AAACA1234A1Z5"
+                {...register("gstin")}
+              />
             </div>
 
-            <Button type="submit" size="lg" className="w-full" loading={isSubmitting}>
+            <Button
+              type="submit"
+              size="lg"
+              className="w-full"
+              loading={isSubmitting}
+            >
               Provision Workspace
             </Button>
           </form>
         </Card>
 
-        <p className="text-center text-[13px] text-[var(--karya-text-secondary)]">
-          <Link href="/platform/workspaces" className="font-medium text-[var(--karya-brand)] hover:underline">
+        <p className="text-center text-[16px] leading-6 text-[var(--karya-text-secondary)]">
+          <Link
+            href="/platform/workspaces"
+            className="font-medium text-[var(--karya-brand)] hover:underline"
+          >
             Back to workspaces
           </Link>
         </p>

@@ -57,7 +57,8 @@ interface AskResponse {
   conversation_id: string;
   message_id: string;
   intent_code: string;
-  guardrail_status: "allowed" | "blocked_injection" | "blocked_high_impact" | "blocked_rbac";
+  guardrail_status:
+    "allowed" | "blocked_injection" | "blocked_high_impact" | "blocked_rbac";
   redacted_prompt: string;
   answer_markdown: string;
   citations: PolicyCitation[];
@@ -135,26 +136,30 @@ export default function AiWorkspacePage() {
   const { pushToast } = useToast();
 
   const canAnalytics = Boolean(me?.permissions.includes("ai.analytics.query"));
-  const canConfirmDrafts = Boolean(me?.permissions.includes("ai.draft.confirm"));
+  const canConfirmDrafts = Boolean(
+    me?.permissions.includes("ai.draft.confirm"),
+  );
   const canViewPayroll = Boolean(
     me?.permissions.includes("payroll.run.view") &&
-      me?.sensitive_flags.includes("payroll.run.view")
+    me?.sensitive_flags.includes("payroll.run.view"),
   );
 
   const [tab, setTab] = React.useState<string>("copilot");
   const [activeConvId, setActiveConvId] = React.useState<string | null>(null);
   const [promptInput, setPromptInput] = React.useState("");
-  const [latestResponse, setLatestResponse] = React.useState<AskResponse | null>(null);
+  const [latestResponse, setLatestResponse] =
+    React.useState<AskResponse | null>(null);
 
   // Editable draft fields before Human Confirmation
   const [editDraftTitle, setEditDraftTitle] = React.useState("");
   const [editDraftBody, setEditDraftBody] = React.useState("");
 
   // Conversational Analytics state
-  const [nlQuery, setNlQuery] = React.useState("Compare department-wise headcount");
-  const [analyticsRes, setAnalyticsRes] = React.useState<ConversationalAnalyticsResult | null>(
-    null
+  const [nlQuery, setNlQuery] = React.useState(
+    "Compare department-wise headcount",
   );
+  const [analyticsRes, setAnalyticsRes] =
+    React.useState<ConversationalAnalyticsResult | null>(null);
 
   const promptsQ = useQuery({
     queryKey: ["ai", "prompts", me?.tenant_id],
@@ -172,7 +177,9 @@ export default function AiWorkspacePage() {
     queryKey: ["ai", "messages", me?.tenant_id, activeConvId],
     enabled: Boolean(token && activeConvId && tab === "copilot"),
     queryFn: () =>
-      apiFetch<MessageRow[]>(`/ai/conversations/${activeConvId}/messages`, { token }),
+      apiFetch<MessageRow[]>(`/ai/conversations/${activeConvId}/messages`, {
+        token,
+      }),
   });
 
   const draftsQ = useQuery({
@@ -207,7 +214,8 @@ export default function AiWorkspacePage() {
     onError: (err: unknown) => {
       pushToast({
         tone: "danger",
-        title: err instanceof ApiError ? err.message : "AI Co-Pilot query failed.",
+        title:
+          err instanceof ApiError ? err.message : "AI Co-Pilot query failed.",
       });
     },
   });
@@ -247,7 +255,8 @@ export default function AiWorkspacePage() {
     onError: (err: unknown) => {
       pushToast({
         tone: "danger",
-        title: err instanceof ApiError ? err.message : "Failed to process draft.",
+        title:
+          err instanceof ApiError ? err.message : "Failed to process draft.",
       });
     },
   });
@@ -265,13 +274,17 @@ export default function AiWorkspacePage() {
     onError: (err: unknown) => {
       pushToast({
         tone: "danger",
-        title: err instanceof ApiError ? err.message : "Conversational Analytics blocked/failed.",
+        title:
+          err instanceof ApiError
+            ? err.message
+            : "Conversational Analytics blocked/failed.",
       });
     },
   });
 
   const downloadAnalyticsCsv = async (reportCode: string) => {
-    const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
+    const base =
+      process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
     const res = await fetch(`${base}/reports/${reportCode}/export`, {
       headers: { Authorization: `Bearer ${token ?? ""}` },
     });
@@ -305,17 +318,23 @@ export default function AiWorkspacePage() {
 
   const maxSeriesVal = React.useMemo(() => {
     if (!analyticsRes || analyticsRes.chart_series.length === 0) return 1;
-    return Math.max(1, ...analyticsRes.chart_series.map((p) => Number(p.value) || 0));
+    return Math.max(
+      1,
+      ...analyticsRes.chart_series.map((p) => Number(p.value) || 0),
+    );
   }, [analyticsRes]);
 
-  const dynamicTableColumns: DataColumn<Record<string, unknown>>[] = React.useMemo(() => {
-    if (!analyticsRes) return [];
-    return analyticsRes.table_columns.map((col) => ({
-      key: col,
-      header: formatLabel(col),
-      render: (row) => <span className="tabular-nums">{String(row[col] ?? "—")}</span>,
-    }));
-  }, [analyticsRes]);
+  const dynamicTableColumns: DataColumn<Record<string, unknown>>[] =
+    React.useMemo(() => {
+      if (!analyticsRes) return [];
+      return analyticsRes.table_columns.map((col) => ({
+        key: col,
+        header: formatLabel(col),
+        render: (row) => (
+          <span className="tabular-nums">{String(row[col] ?? "—")}</span>
+        ),
+      }));
+    }, [analyticsRes]);
 
   return (
     <AppShell>
@@ -325,7 +344,7 @@ export default function AiWorkspacePage() {
             title="AI Co-Pilot & Analytics"
             description="Ask operational questions and review analytics within your permissions."
           />
-          <div className="flex items-center gap-2 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 py-1.5 text-[12px] text-[var(--karya-text-secondary)]">
+          <div className="flex items-center gap-2 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 py-2 karya-caption text-[var(--karya-text-secondary)]">
             <ShieldCheck className="h-4 w-4 text-[var(--karya-success-fg)]" />
             <span>PII Masked • Zero Raw SQL • Immutable AI Audit Log</span>
           </div>
@@ -335,7 +354,11 @@ export default function AiWorkspacePage() {
           activeId={tab}
           onChange={setTab}
           items={[
-            { id: "copilot", label: "AI HR Co-Pilot", count: convsQ.data?.length },
+            {
+              id: "copilot",
+              label: "AI HR Co-Pilot",
+              count: convsQ.data?.length,
+            },
             ...(canAnalytics
               ? [{ id: "analytics", label: "Conversational Analytics" }]
               : []),
@@ -344,8 +367,9 @@ export default function AiWorkspacePage() {
                   {
                     id: "drafts",
                     label: "Human-in-the-Loop Drafts",
-                    count: (draftsQ.data ?? []).filter((d) => d.status === "pending_confirmation")
-                      .length,
+                    count: (draftsQ.data ?? []).filter(
+                      (d) => d.status === "pending_confirmation",
+                    ).length,
                   },
                 ]
               : []),
@@ -354,11 +378,13 @@ export default function AiWorkspacePage() {
 
         {/* TAB 1: AI HR CO-PILOT */}
         {tab === "copilot" && (
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             {/* Sidebar Thread List */}
             <Card className="space-y-3 p-4 lg:col-span-4">
               <div className="flex items-center justify-between">
-                <span className="text-[13px] font-semibold">My Co-Pilot Sessions</span>
+                <span className="text-[16px] leading-6 font-semibold">
+                  My Co-Pilot Sessions
+                </span>
                 <Button
                   size="sm"
                   variant="outline"
@@ -370,9 +396,9 @@ export default function AiWorkspacePage() {
                   New Thread
                 </Button>
               </div>
-              <div className="max-h-96 divide-y divide-[var(--karya-border-default)] overflow-y-auto">
+              <div className="max-h-106 divide-y divide-[var(--karya-border-default)] overflow-y-auto">
                 {(convsQ.data ?? []).length === 0 ? (
-                  <p className="py-6 text-center text-[12.5px] text-[var(--karya-text-muted)]">
+                  <p className="py-6 text-center karya-caption text-[var(--karya-text-muted)]">
                     No prior sessions yet. Select a suggested prompt to begin.
                   </p>
                 ) : (
@@ -384,13 +410,13 @@ export default function AiWorkspacePage() {
                         setActiveConvId(c.id);
                         setLatestResponse(null);
                       }}
-                      className={`flex w-full items-start gap-2 px-2.5 py-2.5 text-left text-[12.5px] transition-colors ${
+                      className={`flex w-full items-start gap-2 px-3 py-3 text-left karya-caption transition-colors ${
                         activeConvId === c.id
                           ? "bg-[var(--karya-brand-soft)] font-medium text-[var(--karya-brand)]"
                           : "hover:bg-[var(--karya-bg-subtle)]"
                       }`}
                     >
-                      <MessageSquare className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                      <MessageSquare className="mt-1 h-3.5 w-3.5 shrink-0" />
                       <span className="line-clamp-2">{c.title}</span>
                     </button>
                   ))
@@ -400,19 +426,19 @@ export default function AiWorkspacePage() {
 
             {/* Co-Pilot Main Panel */}
             <div className="space-y-4 lg:col-span-8">
-              <Card className="space-y-4 p-5">
+              <Card className="space-y-4 p-6">
                 <div className="space-y-2">
-                  <div className="text-[12px] font-semibold uppercase tracking-wider text-[var(--karya-text-muted)]">
+                  <div className="karya-caption font-semibold uppercase tracking-wider text-[var(--karya-text-muted)]">
                     Role-Scoped Suggested Prompts
                   </div>
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-wrap gap-2">
                     {(promptsQ.data ?? []).map((p) => (
                       <button
                         key={p}
                         type="button"
                         disabled={askMut.isPending}
                         onClick={() => askMut.mutate(p)}
-                        className="rounded-full border border-[var(--karya-border-default)] bg-[var(--karya-bg-subtle)] px-3 py-1 text-[12px] font-medium text-[var(--karya-text-secondary)] hover:border-[var(--karya-brand)] hover:text-[var(--karya-brand)]"
+                        className="rounded-full border border-[var(--karya-border-default)] bg-[var(--karya-bg-subtle)] px-3 py-1 karya-caption font-medium text-[var(--karya-text-secondary)] hover:border-[var(--karya-brand)] hover:text-[var(--karya-brand)]"
                       >
                         {p}
                       </button>
@@ -423,9 +449,10 @@ export default function AiWorkspacePage() {
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
-                    if (promptInput.trim().length >= 3) askMut.mutate(promptInput);
+                    if (promptInput.trim().length >= 3)
+                      askMut.mutate(promptInput);
                   }}
-                  className="flex items-end gap-2.5"
+                  className="flex items-end gap-3"
                 >
                   <div className="flex-1">
                     <Input
@@ -448,26 +475,32 @@ export default function AiWorkspacePage() {
 
               {/* Inline Human-in-the-Loop Draft Confirmation Card */}
               {latestResponse?.draft_proposal && canConfirmDrafts && (
-                <Card className="space-y-3 border-amber-300 p-5">
+                <Card className="space-y-3 border-[var(--karya-warning-border)] p-6">
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-[14px] font-semibold">
+                    <div className="flex items-center gap-2 text-[16px] leading-6 font-semibold">
                       <FilePenLine className="h-4 w-4 text-amber-600" />
-                      <span>AI Draft — Review &amp; Confirm Before Publishing</span>
+                      <span>
+                        AI Draft — Review &amp; Confirm Before Publishing
+                      </span>
                     </div>
-                    <StatusBadge tone="warning">Human Confirmation Required</StatusBadge>
+                    <StatusBadge tone="warning">
+                      Human Confirmation Required
+                    </StatusBadge>
                   </div>
                   <Input
                     label="Announcement Title"
                     value={editDraftTitle}
                     onChange={(e) => setEditDraftTitle(e.target.value)}
                   />
-                  <div className="flex flex-col gap-1.5">
-                    <label className="text-[13px] font-medium">Announcement Content</label>
+                  <div className="flex flex-col gap-2">
+                    <label className="text-[16px] leading-6 font-medium">
+                      Announcement Content
+                    </label>
                     <textarea
                       rows={4}
                       value={editDraftBody}
                       onChange={(e) => setEditDraftBody(e.target.value)}
-                      className="rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] p-3 text-[13px]"
+                      className="rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] p-3 text-[16px] leading-6"
                     />
                   </div>
                   <div className="flex items-center gap-2">
@@ -507,51 +540,67 @@ export default function AiWorkspacePage() {
               {/* Thread Transcript */}
               <Card className="divide-y divide-[var(--karya-border-default)]">
                 {(msgsQ.data ?? []).length === 0 ? (
-                  <div className="p-10 text-center text-[13px] text-[var(--karya-text-muted)]">
+                  <div className="p-10 text-center text-[16px] leading-6 text-[var(--karya-text-muted)]">
                     <Sparkles className="mx-auto mb-2 h-5 w-5 text-[var(--karya-brand)]" />
-                    Ask any policy, onboarding, attendance, leave, or payroll exception question.
+                    Ask any policy, onboarding, attendance, leave, or payroll
+                    exception question.
                   </div>
                 ) : (
                   (msgsQ.data ?? []).map((m) => (
-                    <div key={m.id} className="space-y-2.5 p-4 text-[13px]">
+                    <div
+                      key={m.id}
+                      className="space-y-2.5 p-4 text-[16px] leading-6"
+                    >
                       <div className="flex items-center justify-between">
                         <span className="font-semibold capitalize">
-                          {m.role === "user" ? "You (PII-Scrubbed)" : "KaryaHR AI Co-Pilot"}
+                          {m.role === "user"
+                            ? "You (PII-Scrubbed)"
+                            : "KaryaHR AI Co-Pilot"}
                         </span>
                         <div className="flex items-center gap-2">
-                          <span className="font-mono text-[11px] text-[var(--karya-text-muted)]">
+                          <span className="font-mono karya-caption text-[var(--karya-text-muted)]">
                             {m.intent_code}
                           </span>
-                          <StatusBadge tone={guardrailTone[m.guardrail_status] ?? "neutral"}>
+                          <StatusBadge
+                            tone={
+                              guardrailTone[m.guardrail_status] ?? "neutral"
+                            }
+                          >
                             {formatLabel(m.guardrail_status)}
                           </StatusBadge>
                         </div>
                       </div>
 
-                      {m.guardrail_status !== "allowed" && m.role === "assistant" && (
-                        <div className="flex items-center gap-2 rounded bg-red-50/70 px-3 py-2 text-[12px] text-red-900">
-                          <ShieldAlert className="h-4 w-4 shrink-0" />
-                          <span>Intercepted by KaryaHR AI Security / RBAC Policy.</span>
-                        </div>
-                      )}
+                      {m.guardrail_status !== "allowed" &&
+                        m.role === "assistant" && (
+                          <div className="flex items-center gap-2 rounded bg-red-50/70 px-3 py-2 karya-caption text-red-900">
+                            <ShieldAlert className="h-4 w-4 shrink-0" />
+                            <span>
+                              Intercepted by KaryaHR AI Security / RBAC Policy.
+                            </span>
+                          </div>
+                        )}
 
-                      <p className="whitespace-pre-line leading-relaxed">{m.redacted_content}</p>
+                      <p className="whitespace-pre-line leading-relaxed">
+                        {m.redacted_content}
+                      </p>
 
                       {(m.structured_payload?.citations ?? []).length > 0 && (
-                        <div className="space-y-1.5 pt-1">
-                          <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[var(--karya-text-secondary)]">
+                        <div className="space-y-2 pt-1">
+                          <div className="flex items-center gap-2 karya-caption font-semibold text-[var(--karya-text-secondary)]">
                             <BookMarked className="h-3.5 w-3.5 text-[var(--karya-brand)]" />
                             <span>Policy Source Citations</span>
                           </div>
                           {(m.structured_payload.citations ?? []).map((c) => (
                             <div
                               key={c.policy_id}
-                              className="rounded bg-[var(--karya-bg-subtle)] p-2.5 text-[12px]"
+                              className="rounded bg-[var(--karya-bg-subtle)] p-2.5 karya-caption"
                             >
                               <div className="font-medium">
-                                {c.title} ({c.version_label}) • {formatLabel(c.category)}
+                                {c.title} ({c.version_label}) •{" "}
+                                {formatLabel(c.category)}
                               </div>
-                              <div className="mt-0.5 text-[var(--karya-text-secondary)]">
+                              <div className="mt-1 text-[var(--karya-text-secondary)]">
                                 {c.excerpt}
                               </div>
                             </div>
@@ -561,27 +610,29 @@ export default function AiWorkspacePage() {
 
                       {(m.structured_payload?.data_rows ?? []).length > 0 && (
                         <div className="divide-y divide-[var(--karya-border-default)] rounded border border-[var(--karya-border-default)]">
-                          {(m.structured_payload.data_rows ?? []).map((row, idx) => (
-                            <div
-                              key={`${row.label}-${idx}`}
-                              className="flex items-center justify-between px-3 py-2 text-[12px]"
-                            >
-                              <div>
-                                <div className="font-medium">{row.label}</div>
-                                <div className="text-[var(--karya-text-secondary)]">
-                                  {row.detail}
+                          {(m.structured_payload.data_rows ?? []).map(
+                            (row, idx) => (
+                              <div
+                                key={`${row.label}-${idx}`}
+                                className="flex items-center justify-between px-3 py-2 karya-caption"
+                              >
+                                <div>
+                                  <div className="font-medium">{row.label}</div>
+                                  <div className="text-[var(--karya-text-secondary)]">
+                                    {row.detail}
+                                  </div>
                                 </div>
+                                {row.href && (
+                                  <Link
+                                    href={row.href}
+                                    className="font-medium text-[var(--karya-brand)] hover:underline"
+                                  >
+                                    View Record →
+                                  </Link>
+                                )}
                               </div>
-                              {row.href && (
-                                <Link
-                                  href={row.href}
-                                  className="font-medium text-[var(--karya-brand)] hover:underline"
-                                >
-                                  View Record →
-                                </Link>
-                              )}
-                            </div>
-                          ))}
+                            ),
+                          )}
                         </div>
                       )}
                     </div>
@@ -594,13 +645,13 @@ export default function AiWorkspacePage() {
 
         {/* TAB 2: CONVERSATIONAL ANALYTICS (NL -> VALIDATED REPORT SPEC) */}
         {tab === "analytics" && canAnalytics && (
-          <div className="space-y-5">
-            <Card className="space-y-4 p-5">
+          <div className="space-y-6">
+            <Card className="space-y-4 p-6">
               <div className="space-y-2">
-                <div className="text-[12px] font-semibold uppercase tracking-wider text-[var(--karya-text-muted)]">
+                <div className="karya-caption font-semibold uppercase tracking-wider text-[var(--karya-text-muted)]">
                   Natural-Language Analytical Queries (Zero Raw SQL)
                 </div>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap gap-2">
                   {presetAnalyticsQueries.map((q) => (
                     <button
                       key={q}
@@ -609,7 +660,7 @@ export default function AiWorkspacePage() {
                         setNlQuery(q);
                         analyticsMut.mutate(q);
                       }}
-                      className="rounded-full border border-[var(--karya-border-default)] bg-[var(--karya-bg-subtle)] px-3 py-1 text-[12px] font-medium text-[var(--karya-text-secondary)] hover:border-[var(--karya-brand)] hover:text-[var(--karya-brand)]"
+                      className="rounded-full border border-[var(--karya-border-default)] bg-[var(--karya-bg-subtle)] px-3 py-1 karya-caption font-medium text-[var(--karya-text-secondary)] hover:border-[var(--karya-brand)] hover:text-[var(--karya-brand)]"
                     >
                       {q}
                     </button>
@@ -622,7 +673,7 @@ export default function AiWorkspacePage() {
                   e.preventDefault();
                   if (nlQuery.trim().length >= 3) analyticsMut.mutate(nlQuery);
                 }}
-                className="flex items-end gap-2.5"
+                className="flex items-end gap-3"
               >
                 <div className="flex-1">
                   <Input
@@ -648,23 +699,31 @@ export default function AiWorkspacePage() {
                 <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                      <span className="text-[15px] font-semibold">{analyticsRes.report_name}</span>
-                      <StatusBadge tone="info">{analyticsRes.report_code}</StatusBadge>
-                      <span className="tabular-nums text-[12px] text-[var(--karya-text-secondary)]">
+                      <span className="text-[16px] leading-6 font-semibold">
+                        {analyticsRes.report_name}
+                      </span>
+                      <StatusBadge tone="info">
+                        {analyticsRes.report_code}
+                      </StatusBadge>
+                      <span className="tabular-nums karya-caption text-[var(--karya-text-secondary)]">
                         ({analyticsRes.total_source_rows} verified source rows)
                       </span>
                     </div>
-                    <p className="text-[12.5px] text-[var(--karya-text-secondary)]">
-                      <strong>Definition:</strong> {analyticsRes.metric_definition} •{" "}
+                    <p className="karya-caption text-[var(--karya-text-secondary)]">
+                      <strong>Definition:</strong>{" "}
+                      {analyticsRes.metric_definition} •{" "}
                       <strong>Group By:</strong>{" "}
                       <code>{analyticsRes.resolved_filters.group_by}</code> •{" "}
-                      <strong>Metric:</strong> <code>{analyticsRes.resolved_filters.metric}</code>
+                      <strong>Metric:</strong>{" "}
+                      <code>{analyticsRes.resolved_filters.metric}</code>
                     </p>
                   </div>
                   <Button
                     size="sm"
                     variant="outline"
-                    onClick={() => void downloadAnalyticsCsv(analyticsRes.report_code)}
+                    onClick={() =>
+                      void downloadAnalyticsCsv(analyticsRes.report_code)
+                    }
                   >
                     <FileDown className="h-3.5 w-3.5" />
                     <span>Export Verified CSV</span>
@@ -672,10 +731,12 @@ export default function AiWorkspacePage() {
                 </Card>
 
                 {/* Chart Breakdown */}
-                <Card className="space-y-3 p-5">
-                  <h3 className="text-[14px] font-semibold">Aggregated Breakdown</h3>
+                <Card className="space-y-3 p-6">
+                  <h3 className="text-[16px] leading-6 font-semibold">
+                    Aggregated Breakdown
+                  </h3>
                   {analyticsRes.chart_series.length === 0 ? (
-                    <p className="text-[13px] text-[var(--karya-text-muted)]">
+                    <p className="text-[16px] leading-6 text-[var(--karya-text-muted)]">
                       No matching rows in the selected period.
                     </p>
                   ) : (
@@ -683,14 +744,21 @@ export default function AiWorkspacePage() {
                       {analyticsRes.chart_series.map((pt) => {
                         const pct = Math.min(
                           100,
-                          Math.round(((Number(pt.value) || 0) / maxSeriesVal) * 100)
+                          Math.round(
+                            ((Number(pt.value) || 0) / maxSeriesVal) * 100,
+                          ),
                         );
                         return (
-                          <div key={pt.label} className="space-y-1 text-[12.5px]">
+                          <div
+                            key={pt.label}
+                            className="space-y-1 karya-caption"
+                          >
                             <div className="flex items-center justify-between">
                               <span className="font-medium">{pt.label}</span>
                               <span className="tabular-nums font-semibold">
-                                {pt.unit === "inr" ? `₹${pt.value}` : `${pt.value} (${pt.unit})`}
+                                {pt.unit === "inr"
+                                  ? `₹${pt.value}`
+                                  : `${pt.value} (${pt.unit})`}
                               </span>
                             </div>
                             <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--karya-bg-subtle)]">
@@ -723,7 +791,7 @@ export default function AiWorkspacePage() {
         {tab === "drafts" && canConfirmDrafts && (
           <Card className="divide-y divide-[var(--karya-border-default)]">
             {(draftsQ.data ?? []).length === 0 ? (
-              <div className="p-8 text-center text-[13px] text-[var(--karya-text-muted)]">
+              <div className="p-8 text-center text-[16px] leading-6 text-[var(--karya-text-muted)]">
                 No AI communication drafts generated yet.
               </div>
             ) : (
@@ -731,7 +799,9 @@ export default function AiWorkspacePage() {
                 <div key={d.id} className="space-y-2 px-4 py-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <span className="font-medium text-[14px]">{d.title}</span>
+                      <span className="font-medium text-[16px] leading-6">
+                        {d.title}
+                      </span>
                       <StatusBadge tone={guardrailTone[d.status] ?? "neutral"}>
                         {formatLabel(d.status)}
                       </StatusBadge>
@@ -742,7 +812,10 @@ export default function AiWorkspacePage() {
                           size="sm"
                           variant="outline"
                           onClick={() =>
-                            draftDecisionMut.mutate({ draftId: d.id, action: "discard" })
+                            draftDecisionMut.mutate({
+                              draftId: d.id,
+                              action: "discard",
+                            })
                           }
                         >
                           Discard
@@ -750,7 +823,10 @@ export default function AiWorkspacePage() {
                         <Button
                           size="sm"
                           onClick={() =>
-                            draftDecisionMut.mutate({ draftId: d.id, action: "confirm_publish" })
+                            draftDecisionMut.mutate({
+                              draftId: d.id,
+                              action: "confirm_publish",
+                            })
                           }
                         >
                           Confirm &amp; Publish
@@ -758,7 +834,7 @@ export default function AiWorkspacePage() {
                       </div>
                     )}
                   </div>
-                  <p className="whitespace-pre-line text-[12.5px] text-[var(--karya-text-secondary)]">
+                  <p className="whitespace-pre-line karya-caption text-[var(--karya-text-secondary)]">
                     {d.body}
                   </p>
                 </div>

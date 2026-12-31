@@ -37,18 +37,21 @@ export function SearchableSelect({
   });
 
   return (
-    <div className="relative flex flex-col gap-1.5">
-      <label className="text-[13px] font-medium text-[var(--karya-text-primary)]">
+    <div className="relative flex flex-col gap-2">
+      <label className="karya-caption text-[var(--karya-text-primary)]">
         {label}
         {required && (
-          <span className="ml-1 text-[var(--karya-danger-fg)]" aria-hidden="true">
+          <span
+            className="ml-1 text-[var(--karya-danger-fg)]"
+            aria-hidden="true"
+          >
             *
           </span>
         )}
       </label>
       <div className="relative w-full">
         <input
-          value={open ? query : selected?.label ?? ""}
+          value={open ? query : (selected?.label ?? "")}
           placeholder={placeholder}
           required={required && !value}
           disabled={disabled}
@@ -65,15 +68,15 @@ export function SearchableSelect({
             window.setTimeout(() => setOpen(false), 120);
           }}
           className={cn(
-            "h-10 w-full rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[14px]",
+            "h-12 w-full rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-glass-1-fill)] px-4 text-[16px] leading-6 md:h-10",
             disabled && "opacity-60",
-            !required && value && "pr-16"
+            !required && value && "pr-16",
           )}
         />
         {!required && value && !disabled && (
           <button
             type="button"
-            className="absolute right-2 top-1/2 -translate-y-1/2 text-[12px] text-[var(--karya-text-secondary)]"
+            className="karya-caption absolute right-2 top-1/2 -translate-y-1/2 text-[var(--karya-text-secondary)]"
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => {
               onChange("");
@@ -86,15 +89,17 @@ export function SearchableSelect({
         )}
       </div>
       {open && !disabled && (
-        <ul className="absolute top-full z-20 mt-1 max-h-48 w-full overflow-y-auto rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] shadow-sm">
+        <ul className="karya-glass-2 absolute top-full z-20 mt-2 max-h-48 w-full overflow-y-auto rounded-[var(--karya-radius-sm)]">
           {filtered.length === 0 ? (
-            <li className="px-3 py-2 text-[13px] text-[var(--karya-text-muted)]">{emptyText}</li>
+            <li className="px-4 py-2 text-[16px] leading-6 text-[var(--karya-text-muted)]">
+              {emptyText}
+            </li>
           ) : (
             filtered.map((option) => (
               <li key={option.id}>
                 <button
                   type="button"
-                  className="w-full px-3 py-2 text-left text-[13px] hover:bg-[var(--karya-bg-subtle)]"
+                  className="min-h-12 w-full px-4 py-2 text-left text-[16px] leading-6 hover:bg-[var(--karya-glass-1-fill-hover)] md:min-h-10"
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => {
                     onChange(option.id);

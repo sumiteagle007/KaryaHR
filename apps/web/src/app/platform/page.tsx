@@ -62,23 +62,51 @@ export default function PlatformOverviewPage() {
         title="Platform Console"
         description="Monitor every KaryaHR workspace, owner, and subscription from one place."
       />
-      {overviewQ.isLoading && <p className="text-[13px] text-[var(--karya-text-muted)]">Loading overview…</p>}
+      {overviewQ.isLoading && (
+        <p className="text-[16px] leading-6 text-[var(--karya-text-muted)]">
+          Loading overview…
+        </p>
+      )}
       {overviewQ.isError && (
-        <p className="text-[13px] text-[var(--karya-danger-fg)]">Unable to load the Platform Console overview.</p>
+        <p className="text-[16px] leading-6 text-[var(--karya-danger-fg)]">
+          Unable to load the Platform Console overview.
+        </p>
       )}
       {data && (
         <>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <KpiCard label="Workspaces" value={data.workspaces_total} hint={`${data.workspaces_disabled} disabled`} icon={<Buildings size={18} />} />
-            <KpiCard label="Trial / Active" value={`${data.workspaces_trial} / ${data.workspaces_active}`} hint={`${data.workspaces_deleted} deleted`} icon={<Buildings size={18} />} />
-            <KpiCard label="Employees" value={data.employees_all} hint={`${data.employees_active} active · ${data.employees_inactive} inactive`} icon={<UsersThree size={18} />} />
-            <KpiCard label="Subscription amount" value={`₹${data.subscription_amount_inr}`} hint={`${data.login_accounts} login accounts`} icon={<CurrencyInr size={18} />} />
+            <KpiCard
+              label="Workspaces"
+              value={data.workspaces_total}
+              hint={`${data.workspaces_disabled} disabled`}
+              icon={<Buildings size={20} />}
+            />
+            <KpiCard
+              label="Trial / Active"
+              value={`${data.workspaces_trial} / ${data.workspaces_active}`}
+              hint={`${data.workspaces_deleted} deleted`}
+              icon={<Buildings size={20} />}
+            />
+            <KpiCard
+              label="Employees"
+              value={data.employees_all}
+              hint={`${data.employees_active} active · ${data.employees_inactive} inactive`}
+              icon={<UsersThree size={20} />}
+            />
+            <KpiCard
+              label="Subscription amount"
+              value={`₹${data.subscription_amount_inr}`}
+              hint={`${data.login_accounts} login accounts`}
+              icon={<CurrencyInr size={20} />}
+            />
           </div>
           <Card>
-            <h2 className="mb-3 text-[15px] font-semibold">Workspaces and owners</h2>
+            <h2 className="mb-3 text-[16px] leading-6 font-semibold">
+              Workspaces and owners
+            </h2>
             <div className="overflow-x-auto">
-              <table className="min-w-full text-left text-[13px]">
-                <thead className="text-[12px] text-[var(--karya-text-muted)]">
+              <table className="min-w-full text-left text-[16px] leading-6">
+                <thead className="karya-caption text-[var(--karya-text-muted)]">
                   <tr>
                     <th className="py-2 pr-3 font-medium">Workspace</th>
                     <th className="py-2 pr-3 font-medium">Owners</th>
@@ -90,12 +118,20 @@ export default function PlatformOverviewPage() {
                 </thead>
                 <tbody>
                   {data.workspaces.map((ws) => (
-                    <tr key={ws.tenant_id} className="border-t border-[var(--karya-border-default)]">
+                    <tr
+                      key={ws.tenant_id}
+                      className="border-t border-[var(--karya-border-default)]"
+                    >
                       <td className="py-2 pr-3">
-                        <Link href={`/platform/workspaces/${ws.tenant_id}`} className="font-medium text-[var(--karya-brand)]">
+                        <Link
+                          href={`/platform/workspaces/${ws.tenant_id}`}
+                          className="font-medium text-[var(--karya-brand)]"
+                        >
                           {ws.name}
                         </Link>
-                        <div className="text-[12px] text-[var(--karya-text-muted)]">{ws.slug}</div>
+                        <div className="karya-caption text-[var(--karya-text-muted)]">
+                          {ws.slug}
+                        </div>
                       </td>
                       <td className="py-2 pr-3">
                         {ws.owners.map((owner) => (
@@ -106,12 +142,23 @@ export default function PlatformOverviewPage() {
                         ))}
                       </td>
                       <td className="py-2 pr-3">
-                        {ws.employee_all} all · {ws.employee_active} active · {ws.employee_inactive} inactive
+                        {ws.employee_all} all · {ws.employee_active} active ·{" "}
+                        {ws.employee_inactive} inactive
                       </td>
                       <td className="py-2 pr-3">{ws.plan_name ?? "—"}</td>
-                      <td className="py-2 pr-3">₹{ws.subscription_amount_inr}</td>
+                      <td className="py-2 pr-3">
+                        ₹{ws.subscription_amount_inr}
+                      </td>
                       <td className="py-2">
-                        <StatusBadge tone={ws.access_locked ? "danger" : ws.status === "deleted" ? "neutral" : "success"}>
+                        <StatusBadge
+                          tone={
+                            ws.access_locked
+                              ? "danger"
+                              : ws.status === "deleted"
+                                ? "neutral"
+                                : "success"
+                          }
+                        >
                           {ws.access_locked ? "disabled" : ws.status}
                         </StatusBadge>
                       </td>

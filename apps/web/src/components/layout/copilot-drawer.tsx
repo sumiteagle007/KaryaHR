@@ -4,7 +4,13 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, BookMarked, Send, ShieldAlert, Sparkles } from "lucide-react";
+import {
+  ArrowUpRight,
+  BookMarked,
+  Send,
+  ShieldAlert,
+  Sparkles,
+} from "lucide-react";
 import { apiFetch, ApiError } from "@/lib/api-client";
 import { useAuth } from "@/lib/auth-context";
 import { StatusBadge } from "@/components/ui/badge";
@@ -33,7 +39,8 @@ interface AskResponse {
   conversation_id: string;
   message_id: string;
   intent_code: string;
-  guardrail_status: "allowed" | "blocked_injection" | "blocked_high_impact" | "blocked_rbac";
+  guardrail_status:
+    "allowed" | "blocked_injection" | "blocked_high_impact" | "blocked_rbac";
   redacted_prompt: string;
   answer_markdown: string;
   citations: PolicyCitation[];
@@ -53,8 +60,12 @@ export function CopilotDrawer({
   const { pushToast } = useToast();
 
   const [prompt, setPrompt] = React.useState("");
-  const [conversationId, setConversationId] = React.useState<string | null>(null);
-  const [lastExchange, setLastExchange] = React.useState<AskResponse | null>(null);
+  const [conversationId, setConversationId] = React.useState<string | null>(
+    null,
+  );
+  const [lastExchange, setLastExchange] = React.useState<AskResponse | null>(
+    null,
+  );
 
   const contextModule = React.useMemo(() => {
     const seg = (pathname ?? "/dashboard").split("/").filter(Boolean)[0];
@@ -86,7 +97,8 @@ export function CopilotDrawer({
     onError: (err: unknown) => {
       pushToast({
         tone: "danger",
-        title: err instanceof ApiError ? err.message : "AI Co-Pilot request failed.",
+        title:
+          err instanceof ApiError ? err.message : "AI Co-Pilot request failed.",
       });
     },
   });
@@ -99,8 +111,8 @@ export function CopilotDrawer({
       description={`Context: /${contextModule} • RBAC-scoped • PII-masked • Zero autonomous mutations`}
     >
       <div className="flex flex-col gap-4">
-        <div className="flex items-center justify-between rounded-[var(--karya-radius-sm)] bg-[var(--karya-bg-subtle)] px-3 py-2 text-[12px]">
-          <span className="flex items-center gap-1.5 text-[var(--karya-text-secondary)]">
+        <div className="flex items-center justify-between rounded-[var(--karya-radius-sm)] bg-[var(--karya-bg-subtle)] px-3 py-2 karya-caption">
+          <span className="flex items-center gap-2 text-[var(--karya-text-secondary)]">
             <Sparkles className="h-3.5 w-3.5 text-[var(--karya-brand)]" />
             <span>Need charts, CSV exports, or announcement drafts?</span>
           </span>
@@ -114,18 +126,18 @@ export function CopilotDrawer({
           </Link>
         </div>
 
-        <div className="space-y-1.5">
-          <div className="text-[11.5px] font-semibold uppercase tracking-wider text-[var(--karya-text-muted)]">
+        <div className="space-y-2">
+          <div className="karya-caption font-semibold uppercase tracking-wider text-[var(--karya-text-muted)]">
             Suggested Prompts for Your Role
           </div>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-2">
             {(promptsQ.data ?? []).map((p) => (
               <button
                 key={p}
                 type="button"
                 onClick={() => askMut.mutate(p)}
                 disabled={askMut.isPending}
-                className="rounded-full border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-2.5 py-1 text-left text-[12px] text-[var(--karya-text-secondary)] hover:border-[var(--karya-brand)] hover:text-[var(--karya-brand)]"
+                className="rounded-full border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 py-1 text-left karya-caption text-[var(--karya-text-secondary)] hover:border-[var(--karya-brand)] hover:text-[var(--karya-brand)]"
               >
                 {p}
               </button>
@@ -159,22 +171,29 @@ export function CopilotDrawer({
         </form>
 
         {lastExchange && (
-          <div className="space-y-3 rounded-[var(--karya-radius-md)] border border-[var(--karya-border-default)] p-3.5 text-[13px]">
+          <div className="space-y-3 rounded-[var(--karya-radius-md)] border border-[var(--karya-border-default)] p-3.5 text-[16px] leading-6">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-[11px] text-[var(--karya-text-muted)]">
+              <span className="font-mono karya-caption text-[var(--karya-text-muted)]">
                 intent: {lastExchange.intent_code}
               </span>
               <StatusBadge
-                tone={lastExchange.guardrail_status === "allowed" ? "success" : "danger"}
+                tone={
+                  lastExchange.guardrail_status === "allowed"
+                    ? "success"
+                    : "danger"
+                }
               >
                 {formatLabel(lastExchange.guardrail_status)}
               </StatusBadge>
             </div>
 
             {lastExchange.guardrail_status !== "allowed" && (
-              <div className="flex items-center gap-2 rounded bg-red-50/80 px-2.5 py-1.5 text-[12px] text-red-900">
+              <div className="flex items-center gap-2 rounded bg-red-50/80 px-3 py-2 karya-caption text-red-900">
                 <ShieldAlert className="h-4 w-4 shrink-0" />
-                <span>Guardrail Enforced — Action blocked &amp; recorded in Audit Trail.</span>
+                <span>
+                  Guardrail Enforced — Action blocked &amp; recorded in Audit
+                  Trail.
+                </span>
               </div>
             )}
 
@@ -183,8 +202,8 @@ export function CopilotDrawer({
             </p>
 
             {lastExchange.citations.length > 0 && (
-              <div className="space-y-1.5 border-t border-[var(--karya-border-default)] pt-2.5">
-                <div className="flex items-center gap-1.5 text-[11.5px] font-semibold text-[var(--karya-text-secondary)]">
+              <div className="space-y-2 border-t border-[var(--karya-border-default)] pt-3">
+                <div className="flex items-center gap-2 karya-caption font-semibold text-[var(--karya-text-secondary)]">
                   <BookMarked className="h-3.5 w-3.5 text-[var(--karya-brand)]" />
                   <span>Verified Policy Sources</span>
                 </div>
@@ -193,12 +212,12 @@ export function CopilotDrawer({
                     key={c.policy_id}
                     href="/ess"
                     onClick={onClose}
-                    className="block rounded bg-[var(--karya-bg-subtle)] p-2 text-[12px] hover:border-[var(--karya-brand)]"
+                    className="block rounded bg-[var(--karya-bg-subtle)] p-2 karya-caption hover:border-[var(--karya-brand)]"
                   >
                     <div className="font-medium">
                       {c.title} ({c.version_label})
                     </div>
-                    <div className="mt-0.5 line-clamp-2 text-[var(--karya-text-secondary)]">
+                    <div className="mt-1 line-clamp-2 text-[var(--karya-text-secondary)]">
                       {c.excerpt}
                     </div>
                   </Link>
@@ -211,11 +230,13 @@ export function CopilotDrawer({
                 {lastExchange.data_rows.map((r, idx) => (
                   <div
                     key={`${r.label}-${idx}`}
-                    className="flex items-center justify-between gap-2 px-3 py-2 text-[12px]"
+                    className="flex items-center justify-between gap-2 px-3 py-2 karya-caption"
                   >
                     <div>
                       <div className="font-medium">{r.label}</div>
-                      <div className="text-[var(--karya-text-secondary)]">{r.detail}</div>
+                      <div className="text-[var(--karya-text-secondary)]">
+                        {r.detail}
+                      </div>
                     </div>
                     {r.href && (
                       <Link

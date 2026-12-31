@@ -40,7 +40,8 @@ interface ActivityLogEntry {
   created_at: string;
 }
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
+const API_BASE =
+  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
 
 export default function ReportsPage() {
   const { token, me } = useAuth();
@@ -77,13 +78,15 @@ export default function ReportsPage() {
   const previewQ = useQuery({
     queryKey: ["reports", "preview", selectedCode, qs],
     enabled: Boolean(token && selectedCode && tab === "library"),
-    queryFn: () => apiFetch<ReportPreview>(`/reports/${selectedCode}${qs}`, { token }),
+    queryFn: () =>
+      apiFetch<ReportPreview>(`/reports/${selectedCode}${qs}`, { token }),
   });
 
   const activityQ = useQuery({
     queryKey: ["reports", "activity", me?.tenant_id],
     enabled: Boolean(token && canViewAudit && tab === "activity"),
-    queryFn: () => apiFetch<ActivityLogEntry[]>("/reports/activity?limit=100", { token }),
+    queryFn: () =>
+      apiFetch<ActivityLogEntry[]>("/reports/activity?limit=100", { token }),
   });
 
   async function handleExportCsv() {
@@ -116,8 +119,14 @@ export default function ReportsPage() {
           activeId={tab}
           onChange={setTab}
           items={[
-            { id: "library", label: "Standard Report Library", count: catalogQ.data?.length ?? 0 },
-            ...(canViewAudit ? [{ id: "activity", label: "Immutable Activity Log" }] : []),
+            {
+              id: "library",
+              label: "Standard Report Library",
+              count: catalogQ.data?.length ?? 0,
+            },
+            ...(canViewAudit
+              ? [{ id: "activity", label: "Immutable Activity Log" }]
+              : []),
           ]}
         />
 
@@ -136,13 +145,15 @@ export default function ReportsPage() {
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="flex items-center gap-2 font-medium text-[14px]">
+                    <span className="flex items-center gap-2 font-medium text-[16px] leading-6">
                       <FileBarChart2 className="h-4 w-4 text-[var(--karya-brand)]" />
                       <span>{rep.name}</span>
                     </span>
-                    <StatusBadge tone="neutral">{formatLabel(rep.category)}</StatusBadge>
+                    <StatusBadge tone="neutral">
+                      {formatLabel(rep.category)}
+                    </StatusBadge>
                   </div>
-                  <p className="mt-1 text-[12px] text-[var(--karya-text-secondary)]">
+                  <p className="mt-1 karya-caption text-[var(--karya-text-secondary)]">
                     {rep.description}
                   </p>
                 </button>
@@ -179,19 +190,19 @@ export default function ReportsPage() {
 
               <Card className="overflow-x-auto">
                 <div className="flex items-center justify-between border-b border-[var(--karya-border-default)] px-4 py-3">
-                  <span className="font-semibold text-[14px]">
+                  <span className="font-semibold text-[16px] leading-6">
                     {previewQ.data?.name ?? "Report Preview"}
                   </span>
-                  <span className="tabular-nums text-[12px] text-[var(--karya-text-muted)]">
+                  <span className="tabular-nums karya-caption text-[var(--karya-text-muted)]">
                     {previewQ.data?.total_rows ?? 0} row(s)
                   </span>
                 </div>
                 {previewQ.data && previewQ.data.rows.length > 0 ? (
-                  <table className="w-full text-left text-[13px]">
-                    <thead className="border-b border-[var(--karya-border-default)] bg-[var(--karya-bg-subtle)] text-[12px] text-[var(--karya-text-secondary)]">
+                  <table className="w-full text-left text-[16px] leading-6">
+                    <thead className="border-b border-[var(--karya-border-default)] bg-[var(--karya-bg-subtle)] karya-caption text-[var(--karya-text-secondary)]">
                       <tr>
                         {previewQ.data.columns.map((c) => (
-                          <th key={c} className="px-3.5 py-2.5 font-medium">
+                          <th key={c} className="px-4 py-3 font-medium">
                             {formatLabel(c)}
                           </th>
                         ))}
@@ -199,9 +210,15 @@ export default function ReportsPage() {
                     </thead>
                     <tbody className="divide-y divide-[var(--karya-border-default)]">
                       {previewQ.data.rows.map((row, idx) => (
-                        <tr key={idx} className="hover:bg-[var(--karya-bg-subtle)]/60">
+                        <tr
+                          key={idx}
+                          className="hover:bg-[var(--karya-bg-subtle)]/60"
+                        >
                           {previewQ.data.columns.map((c) => (
-                            <td key={c} className="whitespace-nowrap px-3.5 py-2.5 tabular-nums">
+                            <td
+                              key={c}
+                              className="whitespace-nowrap px-4 py-3 tabular-nums"
+                            >
                               {String(row[c] ?? "")}
                             </td>
                           ))}
@@ -210,7 +227,7 @@ export default function ReportsPage() {
                     </tbody>
                   </table>
                 ) : (
-                  <div className="p-8 text-center text-[13px] text-[var(--karya-text-muted)]">
+                  <div className="p-8 text-center text-[16px] leading-6 text-[var(--karya-text-muted)]">
                     No records match the selected filters.
                   </div>
                 )}
@@ -222,22 +239,27 @@ export default function ReportsPage() {
         {tab === "activity" && canViewAudit && (
           <Card className="divide-y divide-[var(--karya-border-default)]">
             {(activityQ.data ?? []).length === 0 ? (
-              <div className="p-8 text-center text-[13px] text-[var(--karya-text-muted)]">
+              <div className="p-8 text-center text-[16px] leading-6 text-[var(--karya-text-muted)]">
                 No audit activity recorded yet.
               </div>
             ) : (
               (activityQ.data ?? []).map((ev) => (
-                <div key={ev.id} className="flex items-center justify-between px-4 py-3 text-[13px]">
-                  <div className="flex items-center gap-2.5">
+                <div
+                  key={ev.id}
+                  className="flex items-center justify-between px-4 py-3 text-[16px] leading-6"
+                >
+                  <div className="flex items-center gap-3">
                     <History className="h-4 w-4 text-[var(--karya-text-muted)]" />
                     <div>
-                      <span className="font-mono text-[12px] font-medium">{ev.action}</span>
-                      <span className="ml-2 text-[12px] text-[var(--karya-text-secondary)]">
+                      <span className="font-mono karya-caption font-medium">
+                        {ev.action}
+                      </span>
+                      <span className="ml-2 karya-caption text-[var(--karya-text-secondary)]">
                         ({ev.entity_type})
                       </span>
                     </div>
                   </div>
-                  <span className="tabular-nums text-[12px] text-[var(--karya-text-muted)]">
+                  <span className="tabular-nums karya-caption text-[var(--karya-text-muted)]">
                     {new Date(ev.created_at).toLocaleString()}
                   </span>
                 </div>

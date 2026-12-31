@@ -61,13 +61,15 @@ export default function ExpensesPage() {
 
   const canApprove = Boolean(me?.permissions.includes("expense.approve"));
   const isFinance = Boolean(
-    me?.permissions.includes("expense.approve") && me?.sensitive_flags.includes("payroll.run.view")
+    me?.permissions.includes("expense.approve") &&
+    me?.sensitive_flags.includes("payroll.run.view"),
   );
   const canCreateCat = Boolean(me?.permissions.includes("org.edit"));
 
   const [submitOpen, setSubmitOpen] = React.useState(false);
   const [catOpen, setCatOpen] = React.useState(false);
-  const [selectedClaim, setSelectedClaim] = React.useState<ExpenseClaimRow | null>(null);
+  const [selectedClaim, setSelectedClaim] =
+    React.useState<ExpenseClaimRow | null>(null);
 
   // Claim form
   const [categoryId, setCategoryId] = React.useState("");
@@ -85,7 +87,8 @@ export default function ExpensesPage() {
   const catsQ = useQuery({
     queryKey: ["expenses", "categories", me?.tenant_id],
     enabled: Boolean(token),
-    queryFn: () => apiFetch<ExpenseCategory[]>("/expenses/categories", { token }),
+    queryFn: () =>
+      apiFetch<ExpenseCategory[]>("/expenses/categories", { token }),
   });
 
   React.useEffect(() => {
@@ -118,7 +121,9 @@ export default function ExpensesPage() {
       setCatOpen(false);
       setCatCode("");
       setCatName("");
-      void queryClient.invalidateQueries({ queryKey: ["expenses", "categories"] });
+      void queryClient.invalidateQueries({
+        queryKey: ["expenses", "categories"],
+      });
       pushToast({ tone: "success", title: "Expense category created." });
     },
   });
@@ -146,37 +151,53 @@ export default function ExpensesPage() {
       setDesc("");
       setReceiptKey("");
       void queryClient.invalidateQueries({ queryKey: ["expenses", "claims"] });
-      pushToast({ tone: "success", title: "Expense claim submitted for approval." });
+      pushToast({
+        tone: "success",
+        title: "Expense claim submitted for approval.",
+      });
     },
     onError: (err: unknown) => {
       pushToast({
         tone: "danger",
-        title: err instanceof ApiError ? err.message : "Expense submission failed.",
+        title:
+          err instanceof ApiError ? err.message : "Expense submission failed.",
       });
     },
   });
 
   const mgrMut = useMutation({
     mutationFn: (params: { id: string; decision: "approve" | "reject" }) =>
-      apiFetch<ExpenseClaimRow>(`/expenses/claims/${params.id}/manager-decision`, {
-        method: "POST",
-        token,
-        body: JSON.stringify({ decision: params.decision }),
-      }),
+      apiFetch<ExpenseClaimRow>(
+        `/expenses/claims/${params.id}/manager-decision`,
+        {
+          method: "POST",
+          token,
+          body: JSON.stringify({ decision: params.decision }),
+        },
+      ),
     onSuccess: (updated) => {
       setSelectedClaim(updated);
       void queryClient.invalidateQueries({ queryKey: ["expenses", "claims"] });
-      pushToast({ tone: "success", title: `Claim ${formatLabel(updated.status)}.` });
+      pushToast({
+        tone: "success",
+        title: `Claim ${formatLabel(updated.status)}.`,
+      });
     },
   });
 
   const finMut = useMutation({
     mutationFn: (params: { id: string; payoutMode: "payroll" | "off_cycle" }) =>
-      apiFetch<ExpenseClaimRow>(`/expenses/claims/${params.id}/finance-verify`, {
-        method: "POST",
-        token,
-        body: JSON.stringify({ decision: "verify", payout_mode: params.payoutMode }),
-      }),
+      apiFetch<ExpenseClaimRow>(
+        `/expenses/claims/${params.id}/finance-verify`,
+        {
+          method: "POST",
+          token,
+          body: JSON.stringify({
+            decision: "verify",
+            payout_mode: params.payoutMode,
+          }),
+        },
+      ),
     onSuccess: (updated) => {
       setSelectedClaim(updated);
       void queryClient.invalidateQueries({ queryKey: ["expenses", "claims"] });
@@ -191,15 +212,45 @@ export default function ExpensesPage() {
   });
 
   const cols: DataColumn<ExpenseClaimRow>[] = [
-    { key: "no", header: "Claim #", render: (r) => <span className="font-mono text-[12px]">{r.claim_number}</span> },
-    { key: "emp", header: "Employee", render: (r) => <span className="font-medium">{r.emp_name}</span> },
-    { key: "total", header: "Claimed", align: "right", render: (r) => <span className="tabular-nums">₹{r.total_amount}</span> },
-    { key: "approved", header: "Approved", align: "right", render: (r) => <span className="tabular-nums font-medium">₹{r.approved_amount}</span> },
-    { key: "mode", header: "Payout", render: (r) => formatLabel(r.payout_mode) },
+    {
+      key: "no",
+      header: "Claim #",
+      render: (r) => (
+        <span className="font-mono karya-caption">{r.claim_number}</span>
+      ),
+    },
+    {
+      key: "emp",
+      header: "Employee",
+      render: (r) => <span className="font-medium">{r.emp_name}</span>,
+    },
+    {
+      key: "total",
+      header: "Claimed",
+      align: "right",
+      render: (r) => <span className="tabular-nums">₹{r.total_amount}</span>,
+    },
+    {
+      key: "approved",
+      header: "Approved",
+      align: "right",
+      render: (r) => (
+        <span className="tabular-nums font-medium">₹{r.approved_amount}</span>
+      ),
+    },
+    {
+      key: "mode",
+      header: "Payout",
+      render: (r) => formatLabel(r.payout_mode),
+    },
     {
       key: "status",
       header: "Status",
-      render: (r) => <StatusBadge tone={expTone[r.status] ?? "neutral"}>{formatLabel(r.status)}</StatusBadge>,
+      render: (r) => (
+        <StatusBadge tone={expTone[r.status] ?? "neutral"}>
+          {formatLabel(r.status)}
+        </StatusBadge>
+      ),
     },
   ];
 
@@ -213,7 +264,11 @@ export default function ExpensesPage() {
           />
           <div className="flex gap-2">
             {canCreateCat && (
-              <Button variant="secondary" size="sm" onClick={() => setCatOpen(true)}>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setCatOpen(true)}
+              >
                 <Plus className="h-4 w-4" />
                 <span>Add Category</span>
               </Button>
@@ -228,11 +283,14 @@ export default function ExpensesPage() {
         {(catsQ.data ?? []).length > 0 && (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             {(catsQ.data ?? []).map((c) => (
-              <Card key={c.id} className="p-3.5 text-[13px]">
-                <div className="font-semibold">{c.name} ({c.code})</div>
-                <div className="mt-1 tabular-nums text-[12px] text-[var(--karya-text-secondary)]">
-                  Per-Claim Cap: {c.max_per_claim ? `₹${c.max_per_claim}` : "No cap"} • Monthly:{" "}
-                  {c.max_monthly ? `₹${c.max_monthly}` : "No cap"}
+              <Card key={c.id} className="p-3.5 text-[16px] leading-6">
+                <div className="font-semibold">
+                  {c.name} ({c.code})
+                </div>
+                <div className="mt-1 tabular-nums karya-caption text-[var(--karya-text-secondary)]">
+                  Per-Claim Cap:{" "}
+                  {c.max_per_claim ? `₹${c.max_per_claim}` : "No cap"} •
+                  Monthly: {c.max_monthly ? `₹${c.max_monthly}` : "No cap"}
                 </div>
               </Card>
             ))}
@@ -250,26 +308,61 @@ export default function ExpensesPage() {
         />
       </div>
 
-      <Drawer open={catOpen} onClose={() => setCatOpen(false)} title="Create Expense Category">
+      <Drawer
+        open={catOpen}
+        onClose={() => setCatOpen(false)}
+        title="Create Expense Category"
+      >
         <div className="space-y-4">
-          <Input label="Code" required placeholder="TRAVEL" value={catCode} onChange={(e) => setCatCode(e.target.value)} />
-          <Input label="Name" required placeholder="Client Travel" value={catName} onChange={(e) => setCatName(e.target.value)} />
-          <Input label="Max Per Claim (INR)" type="number" value={catMaxClaim} onChange={(e) => setCatMaxClaim(e.target.value)} />
-          <Input label="Max Monthly Cap (INR)" type="number" value={catMaxMonth} onChange={(e) => setCatMaxMonth(e.target.value)} />
-          <Button loading={createCatMut.isPending} onClick={() => createCatMut.mutate()}>
+          <Input
+            label="Code"
+            required
+            placeholder="TRAVEL"
+            value={catCode}
+            onChange={(e) => setCatCode(e.target.value)}
+          />
+          <Input
+            label="Name"
+            required
+            placeholder="Client Travel"
+            value={catName}
+            onChange={(e) => setCatName(e.target.value)}
+          />
+          <Input
+            label="Max Per Claim (INR)"
+            type="number"
+            value={catMaxClaim}
+            onChange={(e) => setCatMaxClaim(e.target.value)}
+          />
+          <Input
+            label="Max Monthly Cap (INR)"
+            type="number"
+            value={catMaxMonth}
+            onChange={(e) => setCatMaxMonth(e.target.value)}
+          />
+          <Button
+            loading={createCatMut.isPending}
+            onClick={() => createCatMut.mutate()}
+          >
             Save Category
           </Button>
         </div>
       </Drawer>
 
-      <Drawer open={submitOpen} onClose={() => setSubmitOpen(false)} title="Submit Expense Claim">
+      <Drawer
+        open={submitOpen}
+        onClose={() => setSubmitOpen(false)}
+        title="Submit Expense Claim"
+      >
         <div className="space-y-4">
-          <div className="flex flex-col gap-1.5">
-            <label className="text-[13px] font-medium">Category</label>
+          <div className="flex flex-col gap-2">
+            <label className="text-[16px] leading-6 font-medium">
+              Category
+            </label>
             <select
               value={categoryId}
               onChange={(e) => setCategoryId(e.target.value)}
-              className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[14px]"
+              className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[16px] leading-6"
             >
               {(catsQ.data ?? []).map((c) => (
                 <option key={c.id} value={c.id}>
@@ -278,16 +371,36 @@ export default function ExpensesPage() {
               ))}
             </select>
           </div>
-          <Input label="Expense Date" type="date" required value={expDate} onChange={(e) => setExpDate(e.target.value)} />
-          <Input label="Amount (INR)" type="number" required value={amount} onChange={(e) => setAmount(e.target.value)} />
-          <Input label="Description" required value={desc} onChange={(e) => setDesc(e.target.value)} />
+          <Input
+            label="Expense Date"
+            type="date"
+            required
+            value={expDate}
+            onChange={(e) => setExpDate(e.target.value)}
+          />
+          <Input
+            label="Amount (INR)"
+            type="number"
+            required
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+          />
+          <Input
+            label="Description"
+            required
+            value={desc}
+            onChange={(e) => setDesc(e.target.value)}
+          />
           <Input
             label="Receipt S3 Key / Reference"
             placeholder="receipts/dec-flight-001.pdf"
             value={receiptKey}
             onChange={(e) => setReceiptKey(e.target.value)}
           />
-          <Button loading={submitClaimMut.isPending} onClick={() => submitClaimMut.mutate()}>
+          <Button
+            loading={submitClaimMut.isPending}
+            onClick={() => submitClaimMut.mutate()}
+          >
             Submit Expense Claim
           </Button>
         </div>
@@ -296,14 +409,20 @@ export default function ExpensesPage() {
       <Drawer
         open={Boolean(selectedClaim)}
         onClose={() => setSelectedClaim(null)}
-        title={selectedClaim ? `${selectedClaim.claim_number} — ${selectedClaim.emp_name}` : "Claim"}
+        title={
+          selectedClaim
+            ? `${selectedClaim.claim_number} — ${selectedClaim.emp_name}`
+            : "Claim"
+        }
         width="lg"
       >
         {selectedClaim && (
           <div className="space-y-4">
             {selectedClaim.policy_warnings.length > 0 && (
-              <div className="rounded border border-amber-300 bg-amber-50 p-3 text-[12px] text-amber-950">
-                <div className="font-semibold">Policy &amp; Duplicate Guardrail Alerts</div>
+              <div className="rounded border border-[var(--karya-warning-border)] bg-[var(--karya-warning-bg)] p-3 karya-caption text-[var(--karya-warning-fg)]">
+                <div className="font-semibold">
+                  Policy &amp; Duplicate Guardrail Alerts
+                </div>
                 {selectedClaim.policy_warnings.map((w) => (
                   <div key={w} className="mt-1 font-mono">
                     {w}
@@ -315,12 +434,13 @@ export default function ExpensesPage() {
               {selectedClaim.items.map((it) => (
                 <div
                   key={it.id}
-                  className="flex items-center justify-between border-b border-[var(--karya-border-default)] py-2 text-[13px]"
+                  className="flex items-center justify-between border-b border-[var(--karya-border-default)] py-2 text-[16px] leading-6"
                 >
                   <div>
                     <div className="font-medium">{it.description}</div>
-                    <div className="text-[12px] text-[var(--karya-text-muted)]">
-                      {it.expense_date} {it.is_duplicate_flagged ? "• DUPLICATE FLAGGED" : ""}
+                    <div className="karya-caption text-[var(--karya-text-muted)]">
+                      {it.expense_date}{" "}
+                      {it.is_duplicate_flagged ? "• DUPLICATE FLAGGED" : ""}
                     </div>
                   </div>
                   <span className="tabular-nums font-medium">₹{it.amount}</span>
@@ -332,7 +452,12 @@ export default function ExpensesPage() {
                 <>
                   <Button
                     loading={mgrMut.isPending}
-                    onClick={() => mgrMut.mutate({ id: selectedClaim.id, decision: "approve" })}
+                    onClick={() =>
+                      mgrMut.mutate({
+                        id: selectedClaim.id,
+                        decision: "approve",
+                      })
+                    }
                   >
                     <CheckCircle2 className="h-4 w-4" />
                     <span>Manager Approve</span>
@@ -340,7 +465,12 @@ export default function ExpensesPage() {
                   <Button
                     variant="destructive"
                     loading={mgrMut.isPending}
-                    onClick={() => mgrMut.mutate({ id: selectedClaim.id, decision: "reject" })}
+                    onClick={() =>
+                      mgrMut.mutate({
+                        id: selectedClaim.id,
+                        decision: "reject",
+                      })
+                    }
                   >
                     Reject
                   </Button>
@@ -350,14 +480,24 @@ export default function ExpensesPage() {
                 <>
                   <Button
                     loading={finMut.isPending}
-                    onClick={() => finMut.mutate({ id: selectedClaim.id, payoutMode: "payroll" })}
+                    onClick={() =>
+                      finMut.mutate({
+                        id: selectedClaim.id,
+                        payoutMode: "payroll",
+                      })
+                    }
                   >
                     Finance Verify → Next Payroll
                   </Button>
                   <Button
                     variant="secondary"
                     loading={finMut.isPending}
-                    onClick={() => finMut.mutate({ id: selectedClaim.id, payoutMode: "off_cycle" })}
+                    onClick={() =>
+                      finMut.mutate({
+                        id: selectedClaim.id,
+                        payoutMode: "off_cycle",
+                      })
+                    }
                   >
                     Finance Verify → Off-Cycle Batch
                   </Button>

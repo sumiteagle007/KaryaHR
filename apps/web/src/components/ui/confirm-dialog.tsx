@@ -49,32 +49,37 @@ export function ConfirmDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-4 sm:items-center"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[var(--karya-scrim)] p-4 sm:items-center"
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-dialog-title"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md rounded-xl border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] p-5 shadow-md"
+        className="karya-glass-2 w-full max-w-md rounded-[var(--karya-radius-md)] p-6"
         onClick={(event) => event.stopPropagation()}
       >
-        <h2 id="confirm-dialog-title" className="text-[16px] font-semibold text-[var(--karya-text-primary)]">
+        <h2
+          id="confirm-dialog-title"
+          className="karya-title text-[var(--karya-text-primary)]"
+        >
           {title}
         </h2>
-        <p className="mt-2 text-[14px] text-[var(--karya-text-secondary)]">{description}</p>
+        <p className="mt-2 text-[16px] leading-6 text-[var(--karya-text-secondary)]">
+          {description}
+        </p>
         {remarkLabel && (
-          <label className="mt-4 block text-[13px] font-medium text-[var(--karya-text-primary)]">
+          <label className="karya-caption mt-4 block text-[var(--karya-text-primary)]">
             {remarkLabel}
             <textarea
               value={remark}
               onChange={(event) => setRemark(event.target.value)}
               rows={3}
-              className="mt-1.5 w-full rounded-lg border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 py-2 text-[14px]"
+              className="mt-2 w-full rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-glass-1-fill)] px-4 py-2 text-[16px] leading-6"
             />
           </label>
         )}
-        <div className="mt-5 flex justify-end gap-2">
+        <div className="mt-6 flex justify-end gap-2">
           <Button variant="outline" onClick={onClose}>
             {cancelLabel}
           </Button>

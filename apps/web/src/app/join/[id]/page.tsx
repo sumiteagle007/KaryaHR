@@ -45,20 +45,31 @@ function PreJoinerJoinForm() {
       const next = new URLSearchParams(search.toString());
       next.delete("token");
       const suffix = next.toString();
-      window.history.replaceState(null, "", suffix ? `${window.location.pathname}?${suffix}` : window.location.pathname);
+      window.history.replaceState(
+        null,
+        "",
+        suffix
+          ? `${window.location.pathname}?${suffix}`
+          : window.location.pathname,
+      );
     }
   }, [search, tokenFromUrl]);
 
   React.useEffect(() => {
     if (!params.id || !tenantId || !token) {
-      setLoadError("This KYC link is incomplete. Ask HR to resend the invitation.");
+      setLoadError(
+        "This KYC link is incomplete. Ask HR to resend the invitation.",
+      );
       setLoading(false);
       return;
     }
-    void apiFetch<PortalInfo>(`/onboarding/public/pre-joiners/${params.id}/portal`, {
-      method: "POST",
-      body: JSON.stringify({ tenant_id: tenantId, invite_token: token }),
-    })
+    void apiFetch<PortalInfo>(
+      `/onboarding/public/pre-joiners/${params.id}/portal`,
+      {
+        method: "POST",
+        body: JSON.stringify({ tenant_id: tenantId, invite_token: token }),
+      },
+    )
       .then((data) => {
         setPortal(data);
         if (data.status === "docs_submitted" || data.status === "converted") {
@@ -66,7 +77,11 @@ function PreJoinerJoinForm() {
         }
       })
       .catch((err: unknown) => {
-        setLoadError(err instanceof ApiError ? err.message : "This KYC link could not be opened.");
+        setLoadError(
+          err instanceof ApiError
+            ? err.message
+            : "This KYC link could not be opened.",
+        );
       })
       .finally(() => setLoading(false));
   }, [params.id, tenantId, token]);
@@ -94,18 +109,22 @@ function PreJoinerJoinForm() {
       });
       setSubmitted(true);
     } catch (err) {
-      setSubmitError(err instanceof ApiError ? err.message : "KYC could not be submitted.");
+      setSubmitError(
+        err instanceof ApiError ? err.message : "KYC could not be submitted.",
+      );
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-xl flex-col gap-5 px-4 py-8">
+    <main className="mx-auto flex min-h-screen w-full max-w-xl flex-col gap-6 px-4 py-8">
       <KaryaLogo href={null} />
       <div>
-        <h1 className="text-[24px] font-semibold tracking-tight">Pre-Joiner KYC</h1>
-        <p className="text-[14px] text-[var(--karya-text-secondary)]">
+        <h1 className="karya-page-title font-semibold tracking-tight">
+          Pre-Joiner KYC
+        </h1>
+        <p className="text-[16px] leading-6 text-[var(--karya-text-secondary)]">
           Submit your identity and bank details so HR can complete onboarding.
         </p>
       </div>
@@ -116,22 +135,41 @@ function PreJoinerJoinForm() {
       {portal && submitted && (
         <Card>
           <h2 className="text-[16px] font-semibold">KYC received</h2>
-          <p className="mt-1 text-[14px] text-[var(--karya-text-secondary)]">
-            Thank you, {portal.full_name}. HR will review your details before your joining date on{" "}
-            {portal.expected_doj}.
+          <p className="mt-1 text-[16px] leading-6 text-[var(--karya-text-secondary)]">
+            Thank you, {portal.full_name}. HR will review your details before
+            your joining date on {portal.expected_doj}.
           </p>
         </Card>
       )}
 
       {portal && !submitted && !loadError && (
         <Card>
-          <p className="mb-4 text-[13px] text-[var(--karya-text-secondary)]">
-            {portal.full_name} · {portal.email} · Expected joining {portal.expected_doj}
+          <p className="mb-4 text-[16px] leading-6 text-[var(--karya-text-secondary)]">
+            {portal.full_name} · {portal.email} · Expected joining{" "}
+            {portal.expected_doj}
           </p>
-          <form onSubmit={(event) => void onSubmit(event)} className="space-y-3">
-            <Input label="Mobile number" required value={phone} onChange={(e) => setPhone(e.target.value)} />
-            <Input label="PAN" required value={pan} onChange={(e) => setPan(e.target.value.toUpperCase())} />
-            <Input label="Aadhaar" required value={aadhaar} onChange={(e) => setAadhaar(e.target.value)} />
+          <form
+            onSubmit={(event) => void onSubmit(event)}
+            className="space-y-3"
+          >
+            <Input
+              label="Mobile number"
+              required
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+            />
+            <Input
+              label="PAN"
+              required
+              value={pan}
+              onChange={(e) => setPan(e.target.value.toUpperCase())}
+            />
+            <Input
+              label="Aadhaar"
+              required
+              value={aadhaar}
+              onChange={(e) => setAadhaar(e.target.value)}
+            />
             <Input
               label="Bank account number"
               required
@@ -144,8 +182,12 @@ function PreJoinerJoinForm() {
               value={bankIfsc}
               onChange={(e) => setBankIfsc(e.target.value.toUpperCase())}
             />
-            <Input label="UAN (optional)" value={uan} onChange={(e) => setUan(e.target.value)} />
-            <label className="flex items-start gap-2 text-[13px] text-[var(--karya-text-secondary)]">
+            <Input
+              label="UAN (optional)"
+              value={uan}
+              onChange={(e) => setUan(e.target.value)}
+            />
+            <label className="flex items-start gap-2 text-[16px] leading-6 text-[var(--karya-text-secondary)]">
               <input
                 type="checkbox"
                 checked={dpdpConsent}
@@ -153,11 +195,15 @@ function PreJoinerJoinForm() {
                 required
               />
               <span>
-                I consent to KaryaHR storing these KYC details for onboarding under the current
-                privacy notice.
+                I consent to KaryaHR storing these KYC details for onboarding
+                under the current privacy notice.
               </span>
             </label>
-            {submitError && <p className="text-[13px] text-[var(--karya-danger-fg)]">{submitError}</p>}
+            {submitError && (
+              <p className="text-[16px] leading-6 text-[var(--karya-danger-fg)]">
+                {submitError}
+              </p>
+            )}
             <Button type="submit" loading={submitting} disabled={!dpdpConsent}>
               Submit KYC
             </Button>
@@ -170,7 +216,13 @@ function PreJoinerJoinForm() {
 
 export default function PreJoinerJoinPage() {
   return (
-    <Suspense fallback={<main className="p-8 text-[14px]">Checking your invitation…</main>}>
+    <Suspense
+      fallback={
+        <main className="p-8 text-[16px] leading-6">
+          Checking your invitation…
+        </main>
+      }
+    >
       <PreJoinerJoinForm />
     </Suspense>
   );

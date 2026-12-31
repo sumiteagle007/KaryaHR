@@ -57,7 +57,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         closeButton
         toastOptions={{
           className:
-            "border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] text-[var(--karya-text-primary)]",
+            "karya-glass-2 text-[16px] leading-6 text-[var(--karya-text-primary)]",
         }}
       />
     </ToastContext.Provider>

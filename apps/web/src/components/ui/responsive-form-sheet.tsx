@@ -30,7 +30,13 @@ export function ResponsiveFormSheet({
   width?: "md" | "lg";
 }) {
   return (
-    <Drawer open={open} onClose={onClose} title={title} description={description} width={width}>
+    <Drawer
+      open={open}
+      onClose={onClose}
+      title={title}
+      description={description}
+      width={width}
+    >
       <form
         className="flex min-h-full flex-col"
         onSubmit={(event) => {
@@ -39,7 +45,7 @@ export function ResponsiveFormSheet({
         }}
       >
         <div className="flex-1 space-y-4 pb-24">{children}</div>
-        <div className="sticky bottom-0 -mx-5 mt-auto flex justify-end gap-2 border-t border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-5 py-3">
+        <div className="sticky bottom-0 -mx-4 mt-auto flex justify-end gap-2 border-t border-[var(--karya-border-default)] bg-[var(--karya-glass-2-fill)] px-4 py-4 md:-mx-6 md:px-6">
           <Button type="button" variant="outline" onClick={onClose}>
             {cancelLabel}
           </Button>

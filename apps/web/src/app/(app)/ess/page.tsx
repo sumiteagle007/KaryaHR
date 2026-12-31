@@ -2,7 +2,13 @@
 
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Megaphone, MessageSquarePlus, Plus, ShieldCheck } from "lucide-react";
+import {
+  CheckCircle2,
+  Megaphone,
+  MessageSquarePlus,
+  Plus,
+  ShieldCheck,
+} from "lucide-react";
 import { apiFetch, ApiError } from "@/lib/api-client";
 import { useAuth } from "@/lib/auth-context";
 import { AppShell } from "@/components/layout/app-shell";
@@ -104,21 +110,24 @@ export default function EssPortalPage() {
   const [queryCategory, setQueryCategory] = React.useState("payroll");
   const [querySubject, setQuerySubject] = React.useState("");
   const [queryMsg, setQueryMsg] = React.useState("");
-  const [activeQuery, setActiveQuery] = React.useState<HrQueryItem | null>(null);
+  const [activeQuery, setActiveQuery] = React.useState<HrQueryItem | null>(
+    null,
+  );
   const [replyText, setReplyText] = React.useState("");
 
   // Approval-Gated Bank/PAN Profile Change
   const [profOpen, setProfOpen] = React.useState(false);
-  const [fieldGroup, setFieldGroup] = React.useState<"bank_account" | "pan" | "legal_name">(
-    "bank_account"
-  );
+  const [fieldGroup, setFieldGroup] = React.useState<
+    "bank_account" | "pan" | "legal_name"
+  >("bank_account");
   const [propVal1, setPropVal1] = React.useState("");
   const [propVal2, setPropVal2] = React.useState("");
 
   const announcementsQ = useQuery({
     queryKey: ["ess", "announcements", me?.tenant_id],
     enabled: Boolean(token),
-    queryFn: () => apiFetch<AnnouncementItem[]>("/ess/announcements", { token }),
+    queryFn: () =>
+      apiFetch<AnnouncementItem[]>("/ess/announcements", { token }),
   });
 
   const policiesQ = useQuery({
@@ -145,16 +154,22 @@ export default function EssPortalPage() {
     queryFn: () =>
       apiFetch<DirectoryRow[]>(
         `/ess/directory${dirSearch ? `?search=${encodeURIComponent(dirSearch)}` : ""}`,
-        { token }
+        { token },
       ),
   });
 
   const ackPolicyMut = useMutation({
     mutationFn: (policyId: string) =>
-      apiFetch(`/ess/policies/${policyId}/acknowledge`, { method: "POST", token }),
+      apiFetch(`/ess/policies/${policyId}/acknowledge`, {
+        method: "POST",
+        token,
+      }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["ess", "policies"] });
-      pushToast({ tone: "success", title: "Policy acknowledged and timestamped." });
+      pushToast({
+        tone: "success",
+        title: "Policy acknowledged and timestamped.",
+      });
     },
   });
 
@@ -174,7 +189,9 @@ export default function EssPortalPage() {
       setAnnOpen(false);
       setAnnTitle("");
       setAnnContent("");
-      void queryClient.invalidateQueries({ queryKey: ["ess", "announcements"] });
+      void queryClient.invalidateQueries({
+        queryKey: ["ess", "announcements"],
+      });
       pushToast({ tone: "success", title: "Announcement published." });
     },
   });
@@ -260,7 +277,10 @@ export default function EssPortalPage() {
       return apiFetch("/ess/profile-change-requests", {
         method: "POST",
         token,
-        body: JSON.stringify({ field_group: fieldGroup, proposed_values: proposed }),
+        body: JSON.stringify({
+          field_group: fieldGroup,
+          proposed_values: proposed,
+        }),
       });
     },
     onSuccess: () => {
@@ -268,20 +288,40 @@ export default function EssPortalPage() {
       setPropVal1("");
       setPropVal2("");
       void queryClient.invalidateQueries({ queryKey: ["ess", "my-requests"] });
-      pushToast({ tone: "success", title: "Sensitive profile change submitted for HR approval." });
+      pushToast({
+        tone: "success",
+        title: "Sensitive profile change submitted for HR approval.",
+      });
     },
     onError: (err: unknown) => {
       pushToast({
         tone: "danger",
-        title: err instanceof ApiError ? err.message : "Could not submit change request.",
+        title:
+          err instanceof ApiError
+            ? err.message
+            : "Could not submit change request.",
       });
     },
   });
 
   const dirCols: DataColumn<DirectoryRow>[] = [
-    { key: "emp_code", header: "ID", render: (r) => <span className="font-mono text-[12px]">{r.emp_code}</span> },
-    { key: "full_name", header: "Name", render: (r) => <span className="font-medium">{r.full_name}</span> },
-    { key: "designation", header: "Designation", render: (r) => r.designation_name },
+    {
+      key: "emp_code",
+      header: "ID",
+      render: (r) => (
+        <span className="font-mono karya-caption">{r.emp_code}</span>
+      ),
+    },
+    {
+      key: "full_name",
+      header: "Name",
+      render: (r) => <span className="font-medium">{r.full_name}</span>,
+    },
+    {
+      key: "designation",
+      header: "Designation",
+      render: (r) => r.designation_name,
+    },
     { key: "dept", header: "Department", render: (r) => r.dept_name },
     { key: "branch", header: "Branch", render: (r) => r.branch_name },
     { key: "email", header: "Work Email", render: (r) => r.work_email },
@@ -296,7 +336,11 @@ export default function EssPortalPage() {
             description="Announcements, policies, HR queries, and the employee directory."
           />
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" onClick={() => setProfOpen(true)}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setProfOpen(true)}
+            >
               <ShieldCheck className="h-4 w-4" />
               <span>Request Bank/PAN Change</span>
             </Button>
@@ -311,23 +355,39 @@ export default function EssPortalPage() {
           activeId={tab}
           onChange={setTab}
           items={[
-            { id: "policies", label: "Announcements & Policies", count: policiesQ.data?.length ?? 0 },
-            { id: "queries", label: "HR Queries", count: queriesQ.data?.length ?? 0 },
-            { id: "requests", label: "My Requests", count: myReqsQ.data?.length ?? 0 },
+            {
+              id: "policies",
+              label: "Announcements & Policies",
+              count: policiesQ.data?.length ?? 0,
+            },
+            {
+              id: "queries",
+              label: "HR Queries",
+              count: queriesQ.data?.length ?? 0,
+            },
+            {
+              id: "requests",
+              label: "My Requests",
+              count: myReqsQ.data?.length ?? 0,
+            },
             { id: "directory", label: "Directory" },
           ]}
         />
 
         {tab === "policies" && (
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <Card className="space-y-4 p-5">
+            <Card className="space-y-4 p-6">
               <div className="flex items-center justify-between">
                 <h2 className="flex items-center gap-2 text-[16px] font-semibold">
                   <Megaphone className="h-4 w-4 text-[var(--karya-brand)]" />
                   <span>Announcements</span>
                 </h2>
                 {canPublish && (
-                  <Button size="sm" variant="secondary" onClick={() => setAnnOpen(true)}>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => setAnnOpen(true)}
+                  >
                     <Plus className="h-3.5 w-3.5" />
                     <span>Publish</span>
                   </Button>
@@ -335,7 +395,7 @@ export default function EssPortalPage() {
               </div>
               <div className="space-y-3">
                 {(announcementsQ.data ?? []).length === 0 ? (
-                  <p className="py-6 text-center text-[13px] text-[var(--karya-text-muted)]">
+                  <p className="py-6 text-center text-[16px] leading-6 text-[var(--karya-text-muted)]">
                     No active company announcements.
                   </p>
                 ) : (
@@ -344,8 +404,10 @@ export default function EssPortalPage() {
                       key={ann.id}
                       className="rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] p-3.5"
                     >
-                      <div className="font-semibold text-[14px]">{ann.title}</div>
-                      <p className="mt-1 text-[13px] text-[var(--karya-text-secondary)]">
+                      <div className="font-semibold text-[16px] leading-6">
+                        {ann.title}
+                      </div>
+                      <p className="mt-1 text-[16px] leading-6 text-[var(--karya-text-secondary)]">
                         {ann.content}
                       </p>
                     </div>
@@ -354,11 +416,17 @@ export default function EssPortalPage() {
               </div>
             </Card>
 
-            <Card className="space-y-4 p-5">
+            <Card className="space-y-4 p-6">
               <div className="flex items-center justify-between">
-                <h2 className="text-[16px] font-semibold">Policies & SOP Library</h2>
+                <h2 className="text-[16px] font-semibold">
+                  Policies & SOP Library
+                </h2>
                 {canPublish && (
-                  <Button size="sm" variant="secondary" onClick={() => setPolOpen(true)}>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => setPolOpen(true)}
+                  >
                     <Plus className="h-3.5 w-3.5" />
                     <span>Add Policy</span>
                   </Button>
@@ -366,7 +434,7 @@ export default function EssPortalPage() {
               </div>
               <div className="space-y-3">
                 {(policiesQ.data ?? []).length === 0 ? (
-                  <p className="py-6 text-center text-[13px] text-[var(--karya-text-muted)]">
+                  <p className="py-6 text-center text-[16px] leading-6 text-[var(--karya-text-muted)]">
                     No policies uploaded yet.
                   </p>
                 ) : (
@@ -376,13 +444,13 @@ export default function EssPortalPage() {
                       className="flex items-start justify-between gap-3 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] p-3.5"
                     >
                       <div>
-                        <div className="font-semibold text-[14px]">
+                        <div className="font-semibold text-[16px] leading-6">
                           {pol.title}{" "}
-                          <span className="text-[11px] font-normal text-[var(--karya-text-muted)]">
+                          <span className="karya-caption font-normal text-[var(--karya-text-muted)]">
                             {pol.version_label}
                           </span>
                         </div>
-                        <p className="mt-1 text-[12px] text-[var(--karya-text-secondary)]">
+                        <p className="mt-1 karya-caption text-[var(--karya-text-secondary)]">
                           {pol.content_or_s3_key}
                         </p>
                       </div>
@@ -410,7 +478,7 @@ export default function EssPortalPage() {
         {tab === "queries" && (
           <Card className="divide-y divide-[var(--karya-border-default)]">
             {(queriesQ.data ?? []).length === 0 ? (
-              <div className="p-8 text-center text-[13px] text-[var(--karya-text-muted)]">
+              <div className="p-8 text-center text-[16px] leading-6 text-[var(--karya-text-muted)]">
                 No HR queries submitted yet.
               </div>
             ) : (
@@ -419,17 +487,20 @@ export default function EssPortalPage() {
                   key={q.id}
                   type="button"
                   onClick={() => setActiveQuery(q)}
-                  className="flex w-full items-center justify-between px-4 py-3.5 text-left hover:bg-[var(--karya-bg-subtle)]"
+                  className="flex w-full items-center justify-between px-4 py-4 text-left hover:bg-[var(--karya-bg-subtle)]"
                 >
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-[12px] text-[var(--karya-text-muted)]">
+                      <span className="font-mono karya-caption text-[var(--karya-text-muted)]">
                         {q.ticket_no}
                       </span>
-                      <span className="font-medium text-[14px]">{q.subject}</span>
+                      <span className="font-medium text-[16px] leading-6">
+                        {q.subject}
+                      </span>
                     </div>
-                    <div className="mt-0.5 text-[12px] text-[var(--karya-text-secondary)]">
-                      {q.emp_name} • {formatLabel(q.category)} • {q.messages.length} message(s)
+                    <div className="mt-1 karya-caption text-[var(--karya-text-secondary)]">
+                      {q.emp_name} • {formatLabel(q.category)} •{" "}
+                      {q.messages.length} message(s)
                     </div>
                   </div>
                   <StatusBadge tone={statusTone[q.status] ?? "neutral"}>
@@ -444,19 +515,27 @@ export default function EssPortalPage() {
         {tab === "requests" && (
           <Card className="divide-y divide-[var(--karya-border-default)]">
             {(myReqsQ.data ?? []).length === 0 ? (
-              <div className="p-8 text-center text-[13px] text-[var(--karya-text-muted)]">
-                You have no submitted leave, attendance, profile, or exit requests yet.
+              <div className="p-8 text-center text-[16px] leading-6 text-[var(--karya-text-muted)]">
+                You have no submitted leave, attendance, profile, or exit
+                requests yet.
               </div>
             ) : (
               (myReqsQ.data ?? []).map((req) => (
-                <div key={req.request_id} className="flex items-center justify-between px-4 py-3.5">
+                <div
+                  key={req.request_id}
+                  className="flex items-center justify-between px-4 py-4"
+                >
                   <div>
-                    <div className="font-medium text-[14px]">{req.title}</div>
-                    <div className="text-[12px] text-[var(--karya-text-secondary)]">
+                    <div className="font-medium text-[16px] leading-6">
+                      {req.title}
+                    </div>
+                    <div className="karya-caption text-[var(--karya-text-secondary)]">
                       {formatLabel(req.category)} • {req.subtitle}
                     </div>
                   </div>
-                  <StatusBadge tone={statusTone[req.status] ?? "neutral"}>{formatLabel(req.status)}</StatusBadge>
+                  <StatusBadge tone={statusTone[req.status] ?? "neutral"}>
+                    {formatLabel(req.status)}
+                  </StatusBadge>
                 </div>
               ))
             )}
@@ -486,44 +565,74 @@ export default function EssPortalPage() {
       </div>
 
       {/* Drawers */}
-      <Drawer open={annOpen} onClose={() => setAnnOpen(false)} title="Publish Announcement">
+      <Drawer
+        open={annOpen}
+        onClose={() => setAnnOpen(false)}
+        title="Publish Announcement"
+      >
         <div className="space-y-4">
-          <Input label="Title" required value={annTitle} onChange={(e) => setAnnTitle(e.target.value)} />
+          <Input
+            label="Title"
+            required
+            value={annTitle}
+            onChange={(e) => setAnnTitle(e.target.value)}
+          />
           <Input
             label="Announcement Message"
             required
             value={annContent}
             onChange={(e) => setAnnContent(e.target.value)}
           />
-          <Button loading={createAnnMut.isPending} onClick={() => createAnnMut.mutate()}>
+          <Button
+            loading={createAnnMut.isPending}
+            onClick={() => createAnnMut.mutate()}
+          >
             Publish to Organization
           </Button>
         </div>
       </Drawer>
 
-      <Drawer open={polOpen} onClose={() => setPolOpen(false)} title="Add Policy / SOP">
+      <Drawer
+        open={polOpen}
+        onClose={() => setPolOpen(false)}
+        title="Add Policy / SOP"
+      >
         <div className="space-y-4">
-          <Input label="Policy Title" required value={polTitle} onChange={(e) => setPolTitle(e.target.value)} />
+          <Input
+            label="Policy Title"
+            required
+            value={polTitle}
+            onChange={(e) => setPolTitle(e.target.value)}
+          />
           <Input
             label="Summary or Document Link"
             required
             value={polContent}
             onChange={(e) => setPolContent(e.target.value)}
           />
-          <Button loading={createPolMut.isPending} onClick={() => createPolMut.mutate()}>
+          <Button
+            loading={createPolMut.isPending}
+            onClick={() => createPolMut.mutate()}
+          >
             Save & Require Acknowledgment
           </Button>
         </div>
       </Drawer>
 
-      <Drawer open={queryOpen} onClose={() => setQueryOpen(false)} title="Submit HR Query Ticket">
+      <Drawer
+        open={queryOpen}
+        onClose={() => setQueryOpen(false)}
+        title="Submit HR Query Ticket"
+      >
         <div className="space-y-4">
-          <div className="flex flex-col gap-1.5">
-            <label className="text-[13px] font-medium">Category</label>
+          <div className="flex flex-col gap-2">
+            <label className="text-[16px] leading-6 font-medium">
+              Category
+            </label>
             <select
               value={queryCategory}
               onChange={(e) => setQueryCategory(e.target.value)}
-              className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[14px]"
+              className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[16px] leading-6"
             >
               <option value="payroll">Payroll & Payslip</option>
               <option value="leave">Leave Balance</option>
@@ -533,9 +642,22 @@ export default function EssPortalPage() {
               <option value="general">General HR</option>
             </select>
           </div>
-          <Input label="Subject" required value={querySubject} onChange={(e) => setQuerySubject(e.target.value)} />
-          <Input label="Details" required value={queryMsg} onChange={(e) => setQueryMsg(e.target.value)} />
-          <Button loading={createQueryMut.isPending} onClick={() => createQueryMut.mutate()}>
+          <Input
+            label="Subject"
+            required
+            value={querySubject}
+            onChange={(e) => setQuerySubject(e.target.value)}
+          />
+          <Input
+            label="Details"
+            required
+            value={queryMsg}
+            onChange={(e) => setQueryMsg(e.target.value)}
+          />
+          <Button
+            loading={createQueryMut.isPending}
+            onClick={() => createQueryMut.mutate()}
+          >
             Submit Ticket
           </Button>
         </div>
@@ -544,7 +666,11 @@ export default function EssPortalPage() {
       <Drawer
         open={Boolean(activeQuery)}
         onClose={() => setActiveQuery(null)}
-        title={activeQuery ? `${activeQuery.ticket_no}: ${activeQuery.subject}` : "Query"}
+        title={
+          activeQuery
+            ? `${activeQuery.ticket_no}: ${activeQuery.subject}`
+            : "Query"
+        }
       >
         {activeQuery && (
           <div className="space-y-4">
@@ -552,10 +678,14 @@ export default function EssPortalPage() {
               {activeQuery.messages.map((m, i) => (
                 <div
                   key={i}
-                  className="rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] p-3 text-[13px]"
+                  className="rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] p-3 text-[16px] leading-6"
                 >
-                  <div className="font-semibold text-[12px]">{m.sender_name}</div>
-                  <div className="mt-1 text-[var(--karya-text-secondary)]">{m.message}</div>
+                  <div className="font-semibold karya-caption">
+                    {m.sender_name}
+                  </div>
+                  <div className="mt-1 text-[var(--karya-text-secondary)]">
+                    {m.message}
+                  </div>
                 </div>
               ))}
             </div>
@@ -593,12 +723,18 @@ export default function EssPortalPage() {
         description="Bank Account, PAN, and Legal Name edits require HR verification before taking effect."
       >
         <div className="space-y-4">
-          <div className="flex flex-col gap-1.5">
-            <label className="text-[13px] font-medium">Field Group</label>
+          <div className="flex flex-col gap-2">
+            <label className="text-[16px] leading-6 font-medium">
+              Field Group
+            </label>
             <select
               value={fieldGroup}
-              onChange={(e) => setFieldGroup(e.target.value as "bank_account" | "pan" | "legal_name")}
-              className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[14px]"
+              onChange={(e) =>
+                setFieldGroup(
+                  e.target.value as "bank_account" | "pan" | "legal_name",
+                )
+              }
+              className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[16px] leading-6"
             >
               <option value="bank_account">Bank Account & IFSC</option>
               <option value="pan">PAN Number</option>
@@ -619,7 +755,9 @@ export default function EssPortalPage() {
           />
           {fieldGroup !== "pan" && (
             <Input
-              label={fieldGroup === "bank_account" ? "Bank IFSC Code" : "Last Name"}
+              label={
+                fieldGroup === "bank_account" ? "Bank IFSC Code" : "Last Name"
+              }
               required
               value={propVal2}
               onChange={(e) => setPropVal2(e.target.value)}

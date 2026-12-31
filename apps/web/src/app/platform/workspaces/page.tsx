@@ -29,7 +29,8 @@ export default function PlatformWorkspacesPage() {
   const listQ = useQuery({
     queryKey: ["platform", "workspaces", token],
     enabled: Boolean(token),
-    queryFn: () => apiFetch<WorkspaceSummary[]>("/platform/console/workspaces", { token }),
+    queryFn: () =>
+      apiFetch<WorkspaceSummary[]>("/platform/console/workspaces", { token }),
   });
 
   return (
@@ -45,8 +46,8 @@ export default function PlatformWorkspacesPage() {
       />
       <Card>
         <div className="overflow-x-auto">
-          <table className="min-w-full text-left text-[13px]">
-            <thead className="text-[12px] text-[var(--karya-text-muted)]">
+          <table className="min-w-full text-left text-[16px] leading-6">
+            <thead className="karya-caption text-[var(--karya-text-muted)]">
               <tr>
                 <th className="py-2 pr-3 font-medium">Workspace</th>
                 <th className="py-2 pr-3 font-medium">Owners</th>
@@ -59,12 +60,20 @@ export default function PlatformWorkspacesPage() {
             </thead>
             <tbody>
               {(listQ.data ?? []).map((ws) => (
-                <tr key={ws.tenant_id} className="border-t border-[var(--karya-border-default)]">
+                <tr
+                  key={ws.tenant_id}
+                  className="border-t border-[var(--karya-border-default)]"
+                >
                   <td className="py-2 pr-3">
-                    <Link href={`/platform/workspaces/${ws.tenant_id}`} className="font-medium text-[var(--karya-brand)]">
+                    <Link
+                      href={`/platform/workspaces/${ws.tenant_id}`}
+                      className="font-medium text-[var(--karya-brand)]"
+                    >
                       {ws.name}
                     </Link>
-                    <div className="text-[12px] text-[var(--karya-text-muted)]">{ws.slug}</div>
+                    <div className="karya-caption text-[var(--karya-text-muted)]">
+                      {ws.slug}
+                    </div>
                   </td>
                   <td className="py-2 pr-3">
                     {ws.owners.map((owner) => (
@@ -74,11 +83,16 @@ export default function PlatformWorkspacesPage() {
                     ))}
                   </td>
                   <td className="py-2 pr-3">
-                    {ws.employee_all} / {ws.employee_active} active / {ws.employee_inactive} inactive
+                    {ws.employee_all} / {ws.employee_active} active /{" "}
+                    {ws.employee_inactive} inactive
                   </td>
                   <td className="py-2 pr-3">{ws.plan_name ?? "—"}</td>
                   <td className="py-2 pr-3">₹{ws.subscription_amount_inr}</td>
-                  <td className="py-2 pr-3">{ws.last_activity_at ? new Date(ws.last_activity_at).toLocaleString() : "—"}</td>
+                  <td className="py-2 pr-3">
+                    {ws.last_activity_at
+                      ? new Date(ws.last_activity_at).toLocaleString()
+                      : "—"}
+                  </td>
                   <td className="py-2">
                     <StatusBadge tone={ws.access_locked ? "danger" : "success"}>
                       {ws.access_locked ? "disabled" : ws.status}

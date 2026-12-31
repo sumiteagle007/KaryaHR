@@ -24,8 +24,8 @@ export function Tabs({
     <div
       role="tablist"
       className={cn(
-        "flex items-center gap-1 overflow-x-auto border-b border-[var(--karya-border-default)]",
-        className
+        "flex items-center gap-2 overflow-x-auto border-b border-[var(--karya-border-default)]",
+        className,
       )}
     >
       {items.map((tab) => {
@@ -38,15 +38,15 @@ export function Tabs({
             aria-selected={active}
             onClick={() => onChange(tab.id)}
             className={cn(
-              "inline-flex min-h-[40px] shrink-0 items-center gap-2 border-b-2 px-3.5 text-[13px] font-medium transition-colors",
+              "inline-flex min-h-12 shrink-0 items-center gap-2 border-b-2 px-4 text-[16px] leading-6 font-medium transition-colors duration-[180ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] md:min-h-10",
               active
                 ? "border-[var(--karya-brand)] text-[var(--karya-brand)]"
-                : "border-transparent text-[var(--karya-text-secondary)] hover:text-[var(--karya-text-primary)]"
+                : "border-transparent text-[var(--karya-text-secondary)] hover:text-[var(--karya-text-primary)]",
             )}
           >
             <span>{tab.label}</span>
             {typeof tab.count === "number" && (
-              <span className="rounded-full bg-[var(--karya-bg-subtle)] px-1.5 py-0.5 tabular-nums text-[11px] text-[var(--karya-text-secondary)]">
+              <span className="karya-caption rounded-full bg-[var(--karya-bg-subtle)] px-2 py-1 tabular-nums text-[var(--karya-text-secondary)]">
                 {tab.count}
               </span>
             )}

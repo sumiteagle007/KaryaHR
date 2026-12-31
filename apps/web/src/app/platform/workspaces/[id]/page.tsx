@@ -55,12 +55,17 @@ export default function PlatformWorkspaceDetailPage() {
   const { pushToast } = useToast();
   const [reason, setReason] = React.useState("Temporary platform access lock");
   const [confirmSlug, setConfirmSlug] = React.useState("");
-  const [roleDrafts, setRoleDrafts] = React.useState<Record<string, string>>({});
+  const [roleDrafts, setRoleDrafts] = React.useState<Record<string, string>>(
+    {},
+  );
 
   const detailQ = useQuery({
     queryKey: ["platform", "workspace", tenantId, token],
     enabled: Boolean(token && tenantId),
-    queryFn: () => apiFetch<WorkspaceDetail>(`/platform/console/workspaces/${tenantId}`, { token }),
+    queryFn: () =>
+      apiFetch<WorkspaceDetail>(`/platform/console/workspaces/${tenantId}`, {
+        token,
+      }),
   });
 
   const refresh = async () => {
@@ -75,7 +80,10 @@ export default function PlatformWorkspaceDetailPage() {
     onError: (err) => {
       pushToast({
         tone: "danger",
-        title: err instanceof ApiError ? err.message : "Action could not be completed.",
+        title:
+          err instanceof ApiError
+            ? err.message
+            : "Action could not be completed.",
       });
     },
   });
@@ -86,7 +94,7 @@ export default function PlatformWorkspaceDetailPage() {
     if (!token) return;
     const res = await fetch(
       `${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1"}/platform/console/workspaces/${tenantId}/export.zip`,
-      { headers: { Authorization: `Bearer ${token}` }, credentials: "include" }
+      { headers: { Authorization: `Bearer ${token}` }, credentials: "include" },
     );
     if (!res.ok) {
       pushToast({ tone: "danger", title: "Export failed." });
@@ -107,7 +115,11 @@ export default function PlatformWorkspaceDetailPage() {
     <PageShell>
       <PageHeader
         title={ws?.name ?? "Workspace"}
-        description={ws ? `${ws.slug} · ${ws.plan_name ?? "No plan"} · ₹${ws.subscription_amount_inr}` : "Loading workspace"}
+        description={
+          ws
+            ? `${ws.slug} · ${ws.plan_name ?? "No plan"} · ₹${ws.subscription_amount_inr}`
+            : "Loading workspace"
+        }
         status={
           ws ? (
             <StatusBadge tone={ws.access_locked ? "danger" : "success"}>
@@ -117,14 +129,17 @@ export default function PlatformWorkspaceDetailPage() {
         }
       />
       {detailQ.isError && (
-        <p className="text-[13px] text-[var(--karya-danger-fg)]">Unable to load this workspace.</p>
+        <p className="text-[16px] leading-6 text-[var(--karya-danger-fg)]">
+          Unable to load this workspace.
+        </p>
       )}
       {ws && (
         <>
           {ws.only_owner_locked && (
             <Card>
-              <p className="text-[13px] text-[var(--karya-warning-fg)]">
-                Every owner of this workspace is locked. You can still reopen access from this console.
+              <p className="text-[16px] leading-6 text-[var(--karya-warning-fg)]">
+                Every owner of this workspace is locked. You can still reopen
+                access from this console.
               </p>
             </Card>
           )}
@@ -141,7 +156,10 @@ export default function PlatformWorkspaceDetailPage() {
                 <Button
                   onClick={() =>
                     run.mutate(() =>
-                      apiFetch(`/platform/console/workspaces/${tenantId}/enable`, { method: "POST", token })
+                      apiFetch(
+                        `/platform/console/workspaces/${tenantId}/enable`,
+                        { method: "POST", token },
+                      ),
                     )
                   }
                 >
@@ -152,11 +170,14 @@ export default function PlatformWorkspaceDetailPage() {
                   variant="destructive"
                   onClick={() =>
                     run.mutate(() =>
-                      apiFetch(`/platform/console/workspaces/${tenantId}/disable`, {
-                        method: "POST",
-                        token,
-                        body: JSON.stringify({ reason }),
-                      })
+                      apiFetch(
+                        `/platform/console/workspaces/${tenantId}/disable`,
+                        {
+                          method: "POST",
+                          token,
+                          body: JSON.stringify({ reason }),
+                        },
+                      ),
                     )
                   }
                 >
@@ -164,43 +185,59 @@ export default function PlatformWorkspaceDetailPage() {
                 </Button>
               )}
             </div>
-            <p className="mt-3 text-[12px] text-[var(--karya-text-muted)]">
-              Disable is an access lock only. Employee records, roles, payroll, attendance, leave, and documents stay unchanged.
-              Enabling the workspace does not clear a separate owner or employee lock.
+            <p className="mt-3 karya-caption text-[var(--karya-text-muted)]">
+              Disable is an access lock only. Employee records, roles, payroll,
+              attendance, leave, and documents stay unchanged. Enabling the
+              workspace does not clear a separate owner or employee lock.
             </p>
           </Card>
 
           <Card>
-            <h2 className="mb-3 text-[15px] font-semibold">People</h2>
+            <h2 className="mb-3 text-[16px] leading-6 font-semibold">People</h2>
             <div className="space-y-4">
               {ws.people.map((person) => (
-                <div key={`${person.employee_id ?? person.membership_id}`} className="rounded-lg border border-[var(--karya-border-default)] p-3">
+                <div
+                  key={`${person.employee_id ?? person.membership_id}`}
+                  className="rounded-lg border border-[var(--karya-border-default)] p-3"
+                >
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="font-medium">{person.full_name}</p>
-                    <span className="text-[12px] text-[var(--karya-text-muted)]">{person.email}</span>
-                    {person.is_owner && <StatusBadge tone="info">Owner</StatusBadge>}
-                    {person.access_locked && <StatusBadge tone="danger">Login disabled</StatusBadge>}
+                    <span className="karya-caption text-[var(--karya-text-muted)]">
+                      {person.email}
+                    </span>
+                    {person.is_owner && (
+                      <StatusBadge tone="info">Owner</StatusBadge>
+                    )}
+                    {person.access_locked && (
+                      <StatusBadge tone="danger">Login disabled</StatusBadge>
+                    )}
                     {person.employee_status && (
-                      <StatusBadge>HR status: {person.employee_status}</StatusBadge>
+                      <StatusBadge>
+                        HR status: {person.employee_status}
+                      </StatusBadge>
                     )}
                   </div>
-                  <p className="mt-1 text-[12px] text-[var(--karya-text-muted)]">
+                  <p className="mt-1 karya-caption text-[var(--karya-text-muted)]">
                     Roles: {person.role_codes.join(", ") || "none"}
                   </p>
                   {person.no_login_message && (
-                    <p className="mt-1 text-[12px] text-[var(--karya-text-secondary)]">{person.no_login_message}</p>
+                    <p className="mt-1 karya-caption text-[var(--karya-text-secondary)]">
+                      {person.no_login_message}
+                    </p>
                   )}
                   <div className="mt-3 flex flex-wrap gap-2">
-                    {person.has_login && person.is_owner && person.membership_id && (
-                      person.access_locked && person.lock_scope === "owner" ? (
+                    {person.has_login &&
+                      person.is_owner &&
+                      person.membership_id &&
+                      (person.access_locked && person.lock_scope === "owner" ? (
                         <Button
                           size="sm"
                           onClick={() =>
                             run.mutate(() =>
                               apiFetch(
                                 `/platform/console/workspaces/${tenantId}/owners/${person.membership_id}/enable`,
-                                { method: "POST", token }
-                              )
+                                { method: "POST", token },
+                              ),
                             )
                           }
                         >
@@ -218,25 +255,26 @@ export default function PlatformWorkspaceDetailPage() {
                                   method: "POST",
                                   token,
                                   body: JSON.stringify({ reason }),
-                                }
-                              )
+                                },
+                              ),
                             )
                           }
                         >
                           Disable owner access
                         </Button>
-                      )
-                    )}
-                    {person.has_login && !person.is_owner && person.employee_id && (
-                      person.access_locked ? (
+                      ))}
+                    {person.has_login &&
+                      !person.is_owner &&
+                      person.employee_id &&
+                      (person.access_locked ? (
                         <Button
                           size="sm"
                           onClick={() =>
                             run.mutate(() =>
                               apiFetch(
                                 `/platform/console/workspaces/${tenantId}/employees/${person.employee_id}/enable`,
-                                { method: "POST", token }
-                              )
+                                { method: "POST", token },
+                              ),
                             )
                           }
                         >
@@ -254,25 +292,27 @@ export default function PlatformWorkspaceDetailPage() {
                                   method: "POST",
                                   token,
                                   body: JSON.stringify({ reason }),
-                                }
-                              )
+                                },
+                              ),
                             )
                           }
                         >
                           Disable employee login
                         </Button>
-                      )
-                    )}
+                      ))}
                     {person.identity_id && (
                       <Button
                         size="sm"
                         variant="secondary"
                         onClick={() =>
                           run.mutate(() =>
-                            apiFetch(`/platform/console/identities/${person.identity_id}/password-reset`, {
-                              method: "POST",
-                              token,
-                            })
+                            apiFetch(
+                              `/platform/console/identities/${person.identity_id}/password-reset`,
+                              {
+                                method: "POST",
+                                token,
+                              },
+                            ),
                           )
                         }
                       >
@@ -285,9 +325,15 @@ export default function PlatformWorkspaceDetailPage() {
                       <div className="flex-1">
                         <Input
                           label="Role codes (comma separated)"
-                          value={roleDrafts[person.membership_id] ?? person.role_codes.join(", ")}
+                          value={
+                            roleDrafts[person.membership_id] ??
+                            person.role_codes.join(", ")
+                          }
                           onChange={(e) =>
-                            setRoleDrafts((prev) => ({ ...prev, [person.membership_id!]: e.target.value }))
+                            setRoleDrafts((prev) => ({
+                              ...prev,
+                              [person.membership_id!]: e.target.value,
+                            }))
                           }
                         />
                       </div>
@@ -295,8 +341,13 @@ export default function PlatformWorkspaceDetailPage() {
                         size="sm"
                         variant="secondary"
                         onClick={() => {
-                          const raw = roleDrafts[person.membership_id!] ?? person.role_codes.join(", ");
-                          const role_codes = raw.split(",").map((code) => code.trim()).filter(Boolean);
+                          const raw =
+                            roleDrafts[person.membership_id!] ??
+                            person.role_codes.join(", ");
+                          const role_codes = raw
+                            .split(",")
+                            .map((code) => code.trim())
+                            .filter(Boolean);
                           run.mutate(() =>
                             apiFetch(
                               `/platform/console/workspaces/${tenantId}/memberships/${person.membership_id}/roles`,
@@ -304,8 +355,8 @@ export default function PlatformWorkspaceDetailPage() {
                                 method: "POST",
                                 token,
                                 body: JSON.stringify({ role_codes }),
-                              }
-                            )
+                              },
+                            ),
                           );
                         }}
                       >
@@ -319,9 +370,12 @@ export default function PlatformWorkspaceDetailPage() {
           </Card>
 
           <Card>
-            <h2 className="mb-2 text-[15px] font-semibold">Delete workspace</h2>
-            <p className="mb-3 text-[13px] text-[var(--karya-text-secondary)]">
-              Deletion requires a data export, a typed workspace slug, and a 30-day retention period. Immediate hard delete is not available.
+            <h2 className="mb-2 text-[16px] leading-6 font-semibold">
+              Delete workspace
+            </h2>
+            <p className="mb-3 text-[16px] leading-6 text-[var(--karya-text-secondary)]">
+              Deletion requires a data export, a typed workspace slug, and a
+              30-day retention period. Immediate hard delete is not available.
             </p>
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" onClick={() => void downloadExport()}>
@@ -340,11 +394,16 @@ export default function PlatformWorkspaceDetailPage() {
                 variant="destructive"
                 onClick={() =>
                   run.mutate(() =>
-                    apiFetch(`/platform/console/workspaces/${tenantId}/delete`, {
-                      method: "POST",
-                      token,
-                      body: JSON.stringify({ confirmation_slug: confirmSlug }),
-                    })
+                    apiFetch(
+                      `/platform/console/workspaces/${tenantId}/delete`,
+                      {
+                        method: "POST",
+                        token,
+                        body: JSON.stringify({
+                          confirmation_slug: confirmSlug,
+                        }),
+                      },
+                    ),
                   )
                 }
               >
@@ -356,10 +415,13 @@ export default function PlatformWorkspaceDetailPage() {
                     variant="outline"
                     onClick={() =>
                       run.mutate(() =>
-                        apiFetch(`/platform/console/workspaces/${tenantId}/delete/cancel`, {
-                          method: "POST",
-                          token,
-                        })
+                        apiFetch(
+                          `/platform/console/workspaces/${tenantId}/delete/cancel`,
+                          {
+                            method: "POST",
+                            token,
+                          },
+                        ),
                       )
                     }
                   >
@@ -369,11 +431,16 @@ export default function PlatformWorkspaceDetailPage() {
                     variant="destructive"
                     onClick={() =>
                       run.mutate(() =>
-                        apiFetch(`/platform/console/workspaces/${tenantId}/delete/complete`, {
-                          method: "POST",
-                          token,
-                          body: JSON.stringify({ confirmation_slug: confirmSlug }),
-                        })
+                        apiFetch(
+                          `/platform/console/workspaces/${tenantId}/delete/complete`,
+                          {
+                            method: "POST",
+                            token,
+                            body: JSON.stringify({
+                              confirmation_slug: confirmSlug,
+                            }),
+                          },
+                        ),
                       )
                     }
                   >
@@ -383,12 +450,12 @@ export default function PlatformWorkspaceDetailPage() {
               )}
             </div>
             {ws.retention_until && (
-              <p className="mt-2 text-[12px] text-[var(--karya-text-muted)]">
+              <p className="mt-2 karya-caption text-[var(--karya-text-muted)]">
                 Retention ends {new Date(ws.retention_until).toLocaleString()}.
               </p>
             )}
             {ws.export_completed_at && (
-              <p className="mt-1 text-[12px] text-[var(--karya-text-muted)]">
+              <p className="mt-1 karya-caption text-[var(--karya-text-muted)]">
                 Last export {new Date(ws.export_completed_at).toLocaleString()}.
               </p>
             )}

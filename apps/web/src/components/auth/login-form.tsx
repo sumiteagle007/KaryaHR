@@ -8,7 +8,11 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { ShieldAlert } from "lucide-react";
 import { apiFetch, ApiError } from "@/lib/api-client";
-import { readAccessTokenType, useAuth, type WorkspaceSummary } from "@/lib/auth-context";
+import {
+  readAccessTokenType,
+  useAuth,
+  type WorkspaceSummary,
+} from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -64,7 +68,11 @@ export function LoginForm({
 
   React.useEffect(() => {
     if (!isLoading && token) {
-      router.replace(readAccessTokenType(token) === "platform_access" ? "/platform" : "/dashboard");
+      router.replace(
+        readAccessTokenType(token) === "platform_access"
+          ? "/platform"
+          : "/dashboard",
+      );
     }
   }, [isLoading, token, router]);
 
@@ -78,7 +86,9 @@ export function LoginForm({
     | "reset_password"
     | "change_password"
   >("credentials");
-  const [challengeToken, setChallengeToken] = React.useState<string | null>(null);
+  const [challengeToken, setChallengeToken] = React.useState<string | null>(
+    null,
+  );
   const [workspaces, setWorkspaces] = React.useState<WorkspaceSummary[]>([]);
   const [accounts, setAccounts] = React.useState<AccountChoice[]>([]);
   const [selectedSlug, setSelectedSlug] = React.useState<string | null>(null);
@@ -86,7 +96,9 @@ export function LoginForm({
   const [mfaSecret, setMfaSecret] = React.useState<string | null>(null);
   const [mfaUri, setMfaUri] = React.useState<string | null>(null);
   const [mfaBusy, setMfaBusy] = React.useState(false);
-  const [serverError, setServerError] = React.useState<string | null>(initialError);
+  const [serverError, setServerError] = React.useState<string | null>(
+    initialError,
+  );
 
   const [resetEmail, setResetEmail] = React.useState("");
   const [resetCode, setResetCode] = React.useState("");
@@ -108,7 +120,7 @@ export function LoginForm({
           });
         }
       }),
-    [requireWorkspace]
+    [requireWorkspace],
   );
 
   const {
@@ -122,7 +134,12 @@ export function LoginForm({
 
   const workspaceForRequest = (explicit?: string) => {
     if (mode === "platform") return undefined;
-    return explicit?.trim() || selectedSlug || getValues("tenant_slug")?.trim() || undefined;
+    return (
+      explicit?.trim() ||
+      selectedSlug ||
+      getValues("tenant_slug")?.trim() ||
+      undefined
+    );
   };
 
   const rejectWrongLoginPath = (res: LoginResponse): boolean => {
@@ -130,8 +147,14 @@ export function LoginForm({
       setServerError("Platform Owner accounts must use Platform owner login.");
       return true;
     }
-    if (mode === "platform" && res.status !== "password_change_required" && !isPlatformResult(res)) {
-      setServerError("This sign-in is for the Platform Owner. Use Employee login for a workspace.");
+    if (
+      mode === "platform" &&
+      res.status !== "password_change_required" &&
+      !isPlatformResult(res)
+    ) {
+      setServerError(
+        "This sign-in is for the Platform Owner. Use Employee login for a workspace.",
+      );
       return true;
     }
     return false;
@@ -143,7 +166,9 @@ export function LoginForm({
     }
     if (res.status === "authenticated" && res.access_token) {
       setToken(res.access_token);
-      router.replace(res.session_scope === "platform" ? "/platform" : "/dashboard");
+      router.replace(
+        res.session_scope === "platform" ? "/platform" : "/dashboard",
+      );
       return;
     }
     setChallengeToken(res.mfa_challenge_token ?? null);
@@ -172,7 +197,7 @@ export function LoginForm({
     if (res.status === "mfa_enrollment_required" && res.mfa_challenge_token) {
       const setup = await apiFetch<{ secret: string; otpauth_uri: string }>(
         `/auth/mfa/setup?mfa_challenge_token=${encodeURIComponent(res.mfa_challenge_token)}`,
-        { method: "POST" }
+        { method: "POST" },
       );
       setMfaSecret(setup.secret);
       setMfaUri(setup.otpauth_uri);
@@ -195,7 +220,8 @@ export function LoginForm({
       setPendingPassword(values.password);
       await handleAuthResult(res);
     } catch (err) {
-      const msg = err instanceof ApiError ? err.message : "Unable to sign in right now.";
+      const msg =
+        err instanceof ApiError ? err.message : "Unable to sign in right now.";
       setServerError(msg);
     }
   };
@@ -215,7 +241,9 @@ export function LoginForm({
       });
       await handleAuthResult(res);
     } catch (err) {
-      setServerError(err instanceof ApiError ? err.message : "Unable to open workspace.");
+      setServerError(
+        err instanceof ApiError ? err.message : "Unable to open workspace.",
+      );
     }
   };
 
@@ -234,7 +262,9 @@ export function LoginForm({
       });
       await handleAuthResult(res);
     } catch (err) {
-      setServerError(err instanceof ApiError ? err.message : "Unable to open that account.");
+      setServerError(
+        err instanceof ApiError ? err.message : "Unable to open that account.",
+      );
     }
   };
 
@@ -261,7 +291,7 @@ export function LoginForm({
           {
             method: "POST",
             body: JSON.stringify({ code: mfaCode }),
-          }
+          },
         );
         pushToast({ tone: "success", title: "Authenticator MFA enabled" });
       }
@@ -274,7 +304,9 @@ export function LoginForm({
       });
       await handleAuthResult(res);
     } catch (err) {
-      setServerError(err instanceof ApiError ? err.message : "Invalid authentication code.");
+      setServerError(
+        err instanceof ApiError ? err.message : "Invalid authentication code.",
+      );
     } finally {
       setMfaBusy(false);
     }
@@ -296,7 +328,11 @@ export function LoginForm({
       setResetCode("");
       setStep("reset_password");
     } catch (err) {
-      setServerError(err instanceof ApiError ? err.message : "Unable to request password reset.");
+      setServerError(
+        err instanceof ApiError
+          ? err.message
+          : "Unable to request password reset.",
+      );
     } finally {
       setResetBusy(false);
     }
@@ -332,7 +368,9 @@ export function LoginForm({
       });
       await handleAuthResult(res);
     } catch (err) {
-      setServerError(err instanceof ApiError ? err.message : "Unable to update password.");
+      setServerError(
+        err instanceof ApiError ? err.message : "Unable to update password.",
+      );
     } finally {
       setResetBusy(false);
     }
@@ -361,7 +399,9 @@ export function LoginForm({
       setResetNotice(null);
       setStep("credentials");
     } catch (err) {
-      setServerError(err instanceof ApiError ? err.message : "Unable to reset password.");
+      setServerError(
+        err instanceof ApiError ? err.message : "Unable to reset password.",
+      );
     } finally {
       setResetBusy(false);
     }
@@ -380,25 +420,34 @@ export function LoginForm({
           <div className="flex justify-center">
             <KaryaLogo href="/" priority className="h-12" />
           </div>
-          <h1 className="mt-4 text-[24px] font-semibold tracking-tight text-[var(--karya-text-primary)]">
+          <h1 className="karya-page-title mt-4 text-[var(--karya-text-primary)]">
             {title}
           </h1>
-          <p className="mt-1 text-[14px] text-[var(--karya-text-secondary)]">{subtitle}</p>
+          <p className="mt-2 text-[16px] leading-6 text-[var(--karya-text-secondary)]">
+            {subtitle}
+          </p>
         </div>
 
         <Card>
           {serverError && (
             <div
               role="alert"
-              className="mb-4 flex items-start gap-2 rounded-[var(--karya-radius-sm)] border border-[var(--karya-danger-border)] bg-[var(--karya-danger-bg)] p-3 text-[13px] text-[var(--karya-danger-fg)]"
+              className="mb-4 flex items-start gap-2 rounded-[var(--karya-radius-sm)] border border-[var(--karya-danger-border)] bg-[var(--karya-danger-bg)] p-3 text-[16px] leading-6 text-[var(--karya-danger-fg)]"
             >
-              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <ShieldAlert
+                className="mt-1 h-4 w-4 shrink-0"
+                aria-hidden="true"
+              />
               <span>{serverError}</span>
             </div>
           )}
 
           {step === "credentials" && (
-            <form onSubmit={handleSubmit(onSubmitCredentials)} className="space-y-4" noValidate>
+            <form
+              onSubmit={handleSubmit(onSubmitCredentials)}
+              className="space-y-4"
+              noValidate
+            >
               <Input
                 label="Work Email"
                 type="email"
@@ -434,12 +483,17 @@ export function LoginForm({
                     setResetEmail(getValues("email") ?? "");
                     setStep("forgot_password");
                   }}
-                  className="text-[12px] font-medium text-[var(--karya-brand)] hover:underline"
+                  className="karya-caption font-medium text-[var(--karya-brand)] hover:underline"
                 >
                   Forgot password?
                 </button>
               </div>
-              <Button type="submit" size="lg" className="w-full" loading={isSubmitting}>
+              <Button
+                type="submit"
+                size="lg"
+                className="w-full"
+                loading={isSubmitting}
+              >
                 Continue
               </Button>
             </form>
@@ -448,8 +502,9 @@ export function LoginForm({
           {step === "account" && (
             <div className="space-y-3">
               <h2 className="text-[16px] font-semibold">Choose an account</h2>
-              <p className="text-[13px] text-[var(--karya-text-secondary)]">
-                This email is linked to more than one account. Select the one you want to use.
+              <p className="text-[16px] leading-6 text-[var(--karya-text-secondary)]">
+                This email is linked to more than one account. Select the one
+                you want to use.
               </p>
               {accounts.map((account) => (
                 <button
@@ -459,12 +514,16 @@ export function LoginForm({
                   className="flex w-full items-center justify-between rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] p-3 text-left hover:bg-[var(--karya-bg-subtle)]"
                 >
                   <div>
-                    <p className="text-[14px] font-medium">{account.label}</p>
-                    <p className="text-[12px] text-[var(--karya-text-muted)]">
+                    <p className="text-[16px] leading-6 font-medium">
+                      {account.label}
+                    </p>
+                    <p className="karya-caption text-[var(--karya-text-muted)]">
                       {workspaces[0]?.tenant_name ?? "Workspace"}
                     </p>
                   </div>
-                  <span className="text-[12px] font-medium text-[var(--karya-brand)]">Open</span>
+                  <span className="karya-caption font-medium text-[var(--karya-brand)]">
+                    Open
+                  </span>
                 </button>
               ))}
             </div>
@@ -481,12 +540,16 @@ export function LoginForm({
                   className="flex w-full items-center justify-between rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] p-3 text-left hover:bg-[var(--karya-bg-subtle)]"
                 >
                   <div>
-                    <p className="text-[14px] font-medium">{ws.tenant_name}</p>
-                    <p className="font-mono text-[12px] text-[var(--karya-text-muted)]">
+                    <p className="text-[16px] leading-6 font-medium">
+                      {ws.tenant_name}
+                    </p>
+                    <p className="font-mono karya-caption text-[var(--karya-text-muted)]">
                       {ws.tenant_slug}
                     </p>
                   </div>
-                  <span className="text-[12px] font-medium text-[var(--karya-brand)]">Open</span>
+                  <span className="karya-caption font-medium text-[var(--karya-brand)]">
+                    Open
+                  </span>
                 </button>
               ))}
             </div>
@@ -495,20 +558,24 @@ export function LoginForm({
           {(step === "mfa" || step === "enroll_mfa") && (
             <form onSubmit={onVerifyMfa} className="space-y-4">
               {step === "enroll_mfa" && mfaSecret && (
-                <div className="rounded-[var(--karya-radius-sm)] border border-[var(--karya-info-border)] bg-[var(--karya-info-bg)] p-3 text-[13px] text-[var(--karya-info-fg)]">
+                <div className="rounded-[var(--karya-radius-sm)] border border-[var(--karya-info-border)] bg-[var(--karya-info-bg)] p-3 text-[16px] leading-6 text-[var(--karya-info-fg)]">
                   <p className="font-medium">Mandatory Role MFA Enrollment</p>
                   <p className="mt-1">
-                    Add this secret key to your authenticator app (Google Authenticator / 1Password):
+                    Add this secret key to your authenticator app (Google
+                    Authenticator / 1Password):
                   </p>
-                  <p className="mt-2 break-all rounded bg-white/80 p-2 font-mono text-[12px] text-[var(--karya-text-primary)]">
+                  <p className="mt-2 break-all rounded bg-[var(--karya-glass-2-fill)] p-2 font-mono karya-caption text-[var(--karya-text-primary)]">
                     {mfaSecret}
                   </p>
                   {mfaUri && (
-                    <p className="mt-1 break-all text-[11px] opacity-80">URI: {mfaUri}</p>
+                    <p className="mt-1 break-all karya-caption opacity-80">
+                      URI: {mfaUri}
+                    </p>
                   )}
                   <p className="mt-2">
-                    Keep this screen open until the code is accepted. Signing in again creates a new
-                    key, and the previous key will stop working.
+                    Keep this screen open until the code is accepted. Signing in
+                    again creates a new key, and the previous key will stop
+                    working.
                   </p>
                 </div>
               )}
@@ -522,14 +589,19 @@ export function LoginForm({
                 value={mfaCode}
                 onChange={(e) => setMfaCode(e.target.value)}
               />
-              <Button type="submit" size="lg" className="w-full" loading={mfaBusy}>
+              <Button
+                type="submit"
+                size="lg"
+                className="w-full"
+                loading={mfaBusy}
+              >
                 Verify &amp; Sign In
               </Button>
               {step === "enroll_mfa" && (
                 <button
                   type="button"
                   onClick={restartSignIn}
-                  className="w-full text-center text-[12px] font-medium text-[var(--karya-brand)] hover:underline"
+                  className="w-full text-center karya-caption font-medium text-[var(--karya-brand)] hover:underline"
                 >
                   Sign in again to start over
                 </button>
@@ -540,8 +612,9 @@ export function LoginForm({
           {step === "change_password" && (
             <form onSubmit={onChangeTemporaryPassword} className="space-y-4">
               <h2 className="text-[16px] font-semibold">Set a new password</h2>
-              <p className="text-[13px] text-[var(--karya-text-secondary)]">
-                This account is using a temporary password. Choose a new password before continuing.
+              <p className="text-[16px] leading-6 text-[var(--karya-text-secondary)]">
+                This account is using a temporary password. Choose a new
+                password before continuing.
               </p>
               <Input
                 label="New Password"
@@ -553,7 +626,12 @@ export function LoginForm({
                 value={changedPassword}
                 onChange={(e) => setChangedPassword(e.target.value)}
               />
-              <Button type="submit" size="lg" className="w-full" loading={resetBusy}>
+              <Button
+                type="submit"
+                size="lg"
+                className="w-full"
+                loading={resetBusy}
+              >
                 Update Password
               </Button>
             </form>
@@ -562,8 +640,9 @@ export function LoginForm({
           {step === "forgot_password" && (
             <form onSubmit={onRequestPasswordReset} className="space-y-4">
               <h2 className="text-[16px] font-semibold">Reset your password</h2>
-              <p className="text-[13px] text-[var(--karya-text-secondary)]">
-                Enter your work email address to receive a 15-minute password reset code.
+              <p className="text-[16px] leading-6 text-[var(--karya-text-secondary)]">
+                Enter your work email address to receive a 15-minute password
+                reset code.
               </p>
               <Input
                 label="Work Email"
@@ -595,7 +674,7 @@ export function LoginForm({
             <form onSubmit={onConfirmPasswordReset} className="space-y-4">
               <h2 className="text-[16px] font-semibold">Set a new password</h2>
               {resetNotice && (
-                <p className="rounded-[var(--karya-radius-sm)] bg-[var(--karya-bg-subtle)] p-2.5 text-[12px] text-[var(--karya-text-secondary)]">
+                <p className="rounded-[var(--karya-radius-sm)] bg-[var(--karya-bg-subtle)] p-2.5 karya-caption text-[var(--karya-text-secondary)]">
                   {resetNotice}
                 </p>
               )}
@@ -634,8 +713,11 @@ export function LoginForm({
           )}
         </Card>
 
-        <p className="text-center text-[13px] text-[var(--karya-text-secondary)]">
-          <Link href="/login" className="font-medium text-[var(--karya-brand)] hover:underline">
+        <p className="text-center text-[16px] leading-6 text-[var(--karya-text-secondary)]">
+          <Link
+            href="/login"
+            className="font-medium text-[var(--karya-brand)] hover:underline"
+          >
             Choose a different sign-in
           </Link>
         </p>

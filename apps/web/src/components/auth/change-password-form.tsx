@@ -33,14 +33,17 @@ export function ChangePasswordForm() {
     }
     setBusy(true);
     try {
-      const res = await apiFetch<ChangePasswordResponse>("/auth/change-password", {
-        method: "POST",
-        token,
-        body: JSON.stringify({
-          current_password: currentPassword,
-          new_password: newPassword,
-        }),
-      });
+      const res = await apiFetch<ChangePasswordResponse>(
+        "/auth/change-password",
+        {
+          method: "POST",
+          token,
+          body: JSON.stringify({
+            current_password: currentPassword,
+            new_password: newPassword,
+          }),
+        },
+      );
       if (res.access_token) {
         setToken(res.access_token);
       }
@@ -48,9 +51,15 @@ export function ChangePasswordForm() {
       setNewPassword("");
       const message = "Password updated. You are still signed in.";
       setSuccess(message);
-      pushToast({ tone: "success", title: "Password updated", description: message });
+      pushToast({
+        tone: "success",
+        title: "Password updated",
+        description: message,
+      });
     } catch (err) {
-      setServerError(err instanceof ApiError ? err.message : "Unable to change password.");
+      setServerError(
+        err instanceof ApiError ? err.message : "Unable to change password.",
+      );
     } finally {
       setBusy(false);
     }
@@ -61,16 +70,16 @@ export function ChangePasswordForm() {
       {serverError && (
         <div
           role="alert"
-          className="mb-4 flex items-start gap-2 rounded-[var(--karya-radius-sm)] border border-[var(--karya-danger-border)] bg-[var(--karya-danger-bg)] p-3 text-[13px] text-[var(--karya-danger-fg)]"
+          className="mb-4 flex items-start gap-2 rounded-[var(--karya-radius-sm)] border border-[var(--karya-danger-border)] bg-[var(--karya-danger-bg)] p-3 text-[16px] leading-6 text-[var(--karya-danger-fg)]"
         >
-          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <ShieldAlert className="mt-1 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{serverError}</span>
         </div>
       )}
       {success && (
         <p
           role="status"
-          className="mb-4 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-subtle)] p-3 text-[13px] text-[var(--karya-text-primary)]"
+          className="mb-4 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-subtle)] p-3 text-[16px] leading-6 text-[var(--karya-text-primary)]"
         >
           {success}
         </p>

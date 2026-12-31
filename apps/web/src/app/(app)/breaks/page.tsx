@@ -46,7 +46,9 @@ interface PickerEmployee {
 }
 
 function todayIso(): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(
+    new Date(),
+  );
 }
 
 function formatDuration(seconds: number): string {
@@ -79,8 +81,8 @@ export default function BreaksPage() {
         "dept_head",
         "reporting_manager",
         "team_leader",
-      ].includes(role)
-    )
+      ].includes(role),
+    ),
   );
   const canPickEmployees = Boolean(me?.permissions.includes("emp.view"));
 
@@ -97,31 +99,54 @@ export default function BreaksPage() {
     queryFn: () =>
       apiFetch<BreakHistory>(
         `/attendance/breaks/history?start_date=${startDate}&end_date=${endDate}`,
-        { token }
+        { token },
       ),
   });
 
   const reportQ = useQuery({
-    queryKey: ["breaks", "report", me?.tenant_id, startDate, endDate, employeeId, managerId],
+    queryKey: [
+      "breaks",
+      "report",
+      me?.tenant_id,
+      startDate,
+      endDate,
+      employeeId,
+      managerId,
+    ],
     enabled: Boolean(token && canReport && tab === "report"),
     queryFn: () => {
-      const params = new URLSearchParams({ start_date: startDate, end_date: endDate });
+      const params = new URLSearchParams({
+        start_date: startDate,
+        end_date: endDate,
+      });
       if (employeeId) params.set("employee_id", employeeId);
       if (managerId) params.set("manager_id", managerId);
-      return apiFetch<BreakReportRow[]>(`/attendance/breaks/report?${params.toString()}`, { token });
+      return apiFetch<BreakReportRow[]>(
+        `/attendance/breaks/report?${params.toString()}`,
+        { token },
+      );
     },
   });
 
   const pickerQ = useQuery({
     queryKey: ["employees", "picker", me?.tenant_id],
-    enabled: Boolean(token && canReport && canPickEmployees && tab === "report"),
-    queryFn: () => apiFetch<PickerEmployee[]>("/employees/picker?active_only=true", { token }),
+    enabled: Boolean(
+      token && canReport && canPickEmployees && tab === "report",
+    ),
+    queryFn: () =>
+      apiFetch<PickerEmployee[]>("/employees/picker?active_only=true", {
+        token,
+      }),
   });
 
   const todayQ = useQuery({
     queryKey: ["breaks", "today", me?.tenant_id],
     enabled: Boolean(token && me?.employee_id),
-    queryFn: () => apiFetch<{ active_break: BreakSession | null }>("/attendance/breaks/today", { token }),
+    queryFn: () =>
+      apiFetch<{ active_break: BreakSession | null }>(
+        "/attendance/breaks/today",
+        { token },
+      ),
   });
 
   React.useEffect(() => {
@@ -132,10 +157,15 @@ export default function BreaksPage() {
 
   const toggleBreak = useMutation({
     mutationFn: () =>
-      apiFetch(todayQ.data?.active_break ? "/attendance/breaks/end" : "/attendance/breaks/start", {
-        method: "POST",
-        token,
-      }),
+      apiFetch(
+        todayQ.data?.active_break
+          ? "/attendance/breaks/end"
+          : "/attendance/breaks/start",
+        {
+          method: "POST",
+          token,
+        },
+      ),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["breaks"] });
       pushToast({
@@ -154,28 +184,57 @@ export default function BreaksPage() {
 
   const historyColumns: DataColumn<BreakSession>[] = [
     { key: "date", header: "Date", render: (row) => row.work_date },
-    { key: "start", header: "Start Time", render: (row) => formatTime(row.started_at) },
-    { key: "end", header: "End Time", render: (row) => formatTime(row.ended_at) },
-    { key: "duration", header: "Duration", render: (row) => formatDuration(row.duration_seconds) },
+    {
+      key: "start",
+      header: "Start Time",
+      render: (row) => formatTime(row.started_at),
+    },
+    {
+      key: "end",
+      header: "End Time",
+      render: (row) => formatTime(row.ended_at),
+    },
+    {
+      key: "duration",
+      header: "Duration",
+      render: (row) => formatDuration(row.duration_seconds),
+    },
     {
       key: "count",
       header: "Total Breaks for the day",
-      render: (row) => String(historyQ.data?.breaks_by_date[row.work_date] ?? 0),
+      render: (row) =>
+        String(historyQ.data?.breaks_by_date[row.work_date] ?? 0),
     },
   ];
 
   const reportColumns: DataColumn<BreakReportRow>[] = [
-    { key: "name", header: "Employee Name", render: (row) => row.employee_name },
+    {
+      key: "name",
+      header: "Employee Name",
+      render: (row) => row.employee_name,
+    },
     { key: "code", header: "Employee Code", render: (row) => row.emp_code },
-    { key: "manager", header: "Reporting Manager", render: (row) => row.reporting_manager ?? "—" },
+    {
+      key: "manager",
+      header: "Reporting Manager",
+      render: (row) => row.reporting_manager ?? "—",
+    },
     { key: "date", header: "Date", render: (row) => row.work_date },
-    { key: "count", header: "Total Breaks Taken", render: (row) => String(row.break_count) },
+    {
+      key: "count",
+      header: "Total Breaks Taken",
+      render: (row) => String(row.break_count),
+    },
     {
       key: "durations",
       header: "Individual Break Durations",
       render: (row) => row.durations_seconds.map(formatDuration).join(", "),
     },
-    { key: "total", header: "Total Break Time", render: (row) => formatDuration(row.total_seconds) },
+    {
+      key: "total",
+      header: "Total Break Time",
+      render: (row) => formatDuration(row.total_seconds),
+    },
   ];
 
   return (
@@ -199,19 +258,26 @@ export default function BreaksPage() {
 
         {!me?.employee_id ? (
           <Card>
-            <p className="text-[14px] text-[var(--karya-text-secondary)]">
-              Start Break appears after this login is linked to an employee profile. Team break reports remain available for your role.
+            <p className="text-[16px] leading-6 text-[var(--karya-text-secondary)]">
+              Start Break appears after this login is linked to an employee
+              profile. Team break reports remain available for your role.
             </p>
           </Card>
         ) : todayQ.data?.active_break ? (
           <Card>
-            <p className="text-[13px] text-[var(--karya-text-secondary)]">Break in progress</p>
+            <p className="text-[16px] leading-6 text-[var(--karya-text-secondary)]">
+              Break in progress
+            </p>
             <p className="karya-kpi-value mt-1">
               {formatDuration(
                 Math.max(
                   0,
-                  Math.floor((now - new Date(todayQ.data.active_break.started_at).getTime()) / 1000)
-                )
+                  Math.floor(
+                    (now -
+                      new Date(todayQ.data.active_break.started_at).getTime()) /
+                      1000,
+                  ),
+                ),
               )}
             </p>
           </Card>
@@ -227,17 +293,29 @@ export default function BreaksPage() {
         />
 
         <Card className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Input label="From" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
-          <Input label="To" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+          <Input
+            label="From"
+            type="date"
+            value={startDate}
+            onChange={(e) => setStartDate(e.target.value)}
+          />
+          <Input
+            label="To"
+            type="date"
+            value={endDate}
+            onChange={(e) => setEndDate(e.target.value)}
+          />
           {tab === "report" && canPickEmployees && (
             <>
-              <div className="flex flex-col gap-1.5">
-                <label className="text-[13px] font-medium">Employee</label>
+              <div className="flex flex-col gap-2">
+                <label className="text-[16px] leading-6 font-medium">
+                  Employee
+                </label>
                 <select
                   aria-label="Filter by employee"
                   value={employeeId}
                   onChange={(e) => setEmployeeId(e.target.value)}
-                  className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] px-2 text-[13px]"
+                  className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] px-2 text-[16px] leading-6"
                 >
                   <option value="">All visible employees</option>
                   {(pickerQ.data ?? []).map((emp) => (
@@ -247,13 +325,15 @@ export default function BreaksPage() {
                   ))}
                 </select>
               </div>
-              <div className="flex flex-col gap-1.5">
-                <label className="text-[13px] font-medium">Reporting Manager</label>
+              <div className="flex flex-col gap-2">
+                <label className="text-[16px] leading-6 font-medium">
+                  Reporting Manager
+                </label>
                 <select
                   aria-label="Filter by reporting manager"
                   value={managerId}
                   onChange={(e) => setManagerId(e.target.value)}
-                  className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] px-2 text-[13px]"
+                  className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] px-2 text-[16px] leading-6"
                 >
                   <option value="">All managers</option>
                   {(pickerQ.data ?? []).map((emp) => (

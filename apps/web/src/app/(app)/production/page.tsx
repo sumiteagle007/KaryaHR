@@ -152,7 +152,15 @@ export default function ProductionPage() {
   const [auxMinutes, setAuxMinutes] = React.useState("30");
   const [auxStart, setAuxStart] = React.useState("");
   const [auxEnd, setAuxEnd] = React.useState("");
-  const [auxRows, setAuxRows] = React.useState<Array<{ aux_type: string; reason_code: string; minutes: number; start_time?: string; end_time?: string }>>([]);
+  const [auxRows, setAuxRows] = React.useState<
+    Array<{
+      aux_type: string;
+      reason_code: string;
+      minutes: number;
+      start_time?: string;
+      end_time?: string;
+    }>
+  >([]);
   const [sowName, setSowName] = React.useState("");
   const [clientName, setClientName] = React.useState("");
   const [assignEmp, setAssignEmp] = React.useState("");
@@ -170,7 +178,7 @@ export default function ProductionPage() {
         aux_type: row.aux_type,
         reason_code: row.reason_code,
         minutes: row.minutes,
-      }))
+      })),
     );
   }, [sheet]);
 
@@ -191,7 +199,10 @@ export default function ProductionPage() {
       }),
     onSuccess: (_data, submit) => {
       void queryClient.invalidateQueries({ queryKey: ["production"] });
-      pushToast({ tone: "success", title: submit ? "Production sheet submitted" : "Draft saved" });
+      pushToast({
+        tone: "success",
+        title: submit ? "Production sheet submitted" : "Draft saved",
+      });
     },
     onError: (err) => {
       pushToast({
@@ -227,7 +238,11 @@ export default function ProductionPage() {
       apiFetch("/production/sows", {
         method: "POST",
         token,
-        body: JSON.stringify({ name: sowName, rcm_phase: "MID_CYCLE", uom: "Claims" }),
+        body: JSON.stringify({
+          name: sowName,
+          rcm_phase: "MID_CYCLE",
+          uom: "Claims",
+        }),
       }),
     onSuccess: () => {
       setSowName("");
@@ -244,7 +259,9 @@ export default function ProductionPage() {
       }),
     onSuccess: () => {
       setClientName("");
-      void queryClient.invalidateQueries({ queryKey: ["production", "clients"] });
+      void queryClient.invalidateQueries({
+        queryKey: ["production", "clients"],
+      });
     },
   });
 
@@ -274,10 +291,33 @@ export default function ProductionPage() {
 
   const dashCols: DataColumn<Dashboard["rows"][number]>[] = [
     { key: "name", header: "Employee", render: (r) => r.employee_name },
-    { key: "status", header: "Status", render: (r) => <StatusBadge tone={tone[r.status] ?? "neutral"}>{formatLabel(r.status)}</StatusBadge> },
-    { key: "net", header: "Net hours", align: "right", render: (r) => hours(r.net_productive_mins) },
-    { key: "eff", header: "Adj. efficiency", align: "right", render: (r) => pct(r.adjusted_efficiency_pct) },
-    { key: "util", header: "Utilization", align: "right", render: (r) => pct(r.utilization_pct) },
+    {
+      key: "status",
+      header: "Status",
+      render: (r) => (
+        <StatusBadge tone={tone[r.status] ?? "neutral"}>
+          {formatLabel(r.status)}
+        </StatusBadge>
+      ),
+    },
+    {
+      key: "net",
+      header: "Net hours",
+      align: "right",
+      render: (r) => hours(r.net_productive_mins),
+    },
+    {
+      key: "eff",
+      header: "Adj. efficiency",
+      align: "right",
+      render: (r) => pct(r.adjusted_efficiency_pct),
+    },
+    {
+      key: "util",
+      header: "Utilization",
+      align: "right",
+      render: (r) => pct(r.utilization_pct),
+    },
     {
       key: "action",
       header: "Review",
@@ -285,22 +325,35 @@ export default function ProductionPage() {
       render: (r) =>
         r.status === "SUBMITTED" && !r.is_provisional ? (
           <div className="flex justify-end gap-2">
-            <Button size="sm" variant="outline" onClick={() => decideMut.mutate({ id: r.sheet_id, approved: false })}>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                decideMut.mutate({ id: r.sheet_id, approved: false })
+              }
+            >
               Reject
             </Button>
-            <Button size="sm" onClick={() => decideMut.mutate({ id: r.sheet_id, approved: true })}>
+            <Button
+              size="sm"
+              onClick={() =>
+                decideMut.mutate({ id: r.sheet_id, approved: true })
+              }
+            >
               Approve
             </Button>
           </div>
         ) : r.is_provisional ? (
-          <span className="text-[12px] text-[var(--karya-text-muted)]">Waiting for OUT</span>
+          <span className="karya-caption text-[var(--karya-text-muted)]">
+            Waiting for OUT
+          </span>
         ) : null,
     },
   ];
 
   return (
     <AppShell>
-      <div className="space-y-5">
+      <div className="space-y-6">
         <PageHeader
           title="Production"
           description="Counts stay on the duty date from attendance. Do not enter patient names, member IDs, or SSNs."
@@ -321,52 +374,83 @@ export default function ProductionPage() {
             <Card className="p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <p className="text-[13px] text-[var(--karya-text-secondary)]">Duty date {sheet.work_date}</p>
-                  <p className="font-medium">{sheet.shift_name ?? "Unassigned shift"}</p>
+                  <p className="text-[16px] leading-6 text-[var(--karya-text-secondary)]">
+                    Duty date {sheet.work_date}
+                  </p>
+                  <p className="font-medium">
+                    {sheet.shift_name ?? "Unassigned shift"}
+                  </p>
                 </div>
-                <StatusBadge tone={tone[sheet.status] ?? "neutral"}>{formatLabel(sheet.status)}</StatusBadge>
+                <StatusBadge tone={tone[sheet.status] ?? "neutral"}>
+                  {formatLabel(sheet.status)}
+                </StatusBadge>
               </div>
-              <p className="mt-3 text-[14px]">
-                Worked {hours(sheet.worked_mins)} − Breaks {hours(sheet.break_mins)} − Training {hours(sheet.training_mins)} −
-                Downtime {hours(sheet.downtime_mins)} = Net {hours(sheet.net_productive_mins)} hours
+              <p className="mt-3 text-[16px] leading-6">
+                Worked {hours(sheet.worked_mins)} − Breaks{" "}
+                {hours(sheet.break_mins)} − Training{" "}
+                {hours(sheet.training_mins)} − Downtime{" "}
+                {hours(sheet.downtime_mins)} = Net{" "}
+                {hours(sheet.net_productive_mins)} hours
               </p>
-              <p className="mt-1 text-[13px] text-[var(--karya-text-secondary)]">
-                Expected net {hours(sheet.expected_net_mins)} hours · Raw {pct(sheet.raw_efficiency_pct)} · Adjusted{" "}
-                {pct(sheet.adjusted_efficiency_pct)} · Utilization {pct(sheet.utilization_pct)}
+              <p className="mt-1 text-[16px] leading-6 text-[var(--karya-text-secondary)]">
+                Expected net {hours(sheet.expected_net_mins)} hours · Raw{" "}
+                {pct(sheet.raw_efficiency_pct)} · Adjusted{" "}
+                {pct(sheet.adjusted_efficiency_pct)} · Utilization{" "}
+                {pct(sheet.utilization_pct)}
               </p>
               {sheet.is_provisional && (
-                <p className="mt-2 text-[13px] text-[var(--karya-warning-fg,inherit)]">
-                  Provisional until the OUT punch or regularization. Remarks wait until the duty is closed.
+                <p className="mt-2 text-[16px] leading-6 text-[var(--karya-warning-fg,inherit)]">
+                  Provisional until the OUT punch or regularization. Remarks
+                  wait until the duty is closed.
                 </p>
               )}
               {sheet.unassigned_shift && (
-                <p className="mt-2 text-[13px]">No shift is assigned. A manager must review this sheet.</p>
+                <p className="mt-2 text-[16px] leading-6">
+                  No shift is assigned. A manager must review this sheet.
+                </p>
               )}
-              {sheet.day_tag !== "NONE" && <p className="mt-2 text-[13px]">{formatLabel(sheet.day_tag)}</p>}
+              {sheet.day_tag !== "NONE" && (
+                <p className="mt-2 text-[16px] leading-6">
+                  {formatLabel(sheet.day_tag)}
+                </p>
+              )}
             </Card>
 
             <Card className="space-y-3 p-4">
               <h2 className="font-semibold">SOW quantities</h2>
-              {(sheet.assigned_sows.length ? sheet.assigned_sows : []).map((sow) => (
-                <div key={sow.sow_id} className="grid gap-2 sm:grid-cols-[1fr_140px] sm:items-end">
-                  <div>
-                    <p className="text-[14px] font-medium">{sow.sow_name}</p>
-                    <p className="text-[12px] text-[var(--karya-text-muted)]">
-                      Target {sow.hourly_target ?? "—"} / hour · {sow.uom}
-                    </p>
+              {(sheet.assigned_sows.length ? sheet.assigned_sows : []).map(
+                (sow) => (
+                  <div
+                    key={sow.sow_id}
+                    className="grid gap-2 sm:grid-cols-[1fr_140px] sm:items-end"
+                  >
+                    <div>
+                      <p className="text-[16px] leading-6 font-medium">
+                        {sow.sow_name}
+                      </p>
+                      <p className="karya-caption text-[var(--karya-text-muted)]">
+                        Target {sow.hourly_target ?? "—"} / hour · {sow.uom}
+                      </p>
+                    </div>
+                    <Input
+                      label="Submitted qty"
+                      type="number"
+                      min={0}
+                      value={qtyBySow[sow.sow_id] ?? "0"}
+                      onChange={(e) =>
+                        setQtyBySow((prev) => ({
+                          ...prev,
+                          [sow.sow_id]: e.target.value,
+                        }))
+                      }
+                    />
                   </div>
-                  <Input
-                    label="Submitted qty"
-                    type="number"
-                    min={0}
-                    value={qtyBySow[sow.sow_id] ?? "0"}
-                    onChange={(e) => setQtyBySow((prev) => ({ ...prev, [sow.sow_id]: e.target.value }))}
-                  />
-                </div>
-              ))}
+                ),
+              )}
               {sheet.assigned_sows.length === 0 && (
-                <p className="text-[13px] text-[var(--karya-text-secondary)]">
-                  No SOW is assigned for this duty date. Ask your team leader to assign one.
+                <p className="text-[16px] leading-6 text-[var(--karya-text-secondary)]">
+                  No SOW is assigned for this duty date. Ask your team leader to
+                  assign one.
                 </p>
               )}
             </Card>
@@ -374,7 +458,7 @@ export default function ProductionPage() {
             <Card className="space-y-3 p-4">
               <h2 className="font-semibold">Training and downtime</h2>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <label className="text-[13px]">
+                <label className="text-[16px] leading-6">
                   Type
                   <select
                     className="mt-1 h-10 w-full rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] px-3"
@@ -385,17 +469,23 @@ export default function ProductionPage() {
                     <option value="DOWNTIME">Downtime</option>
                   </select>
                 </label>
-                <label className="text-[13px]">
+                <label className="text-[16px] leading-6">
                   Reason
                   <select
                     className="mt-1 h-10 w-full rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] px-3"
                     value={auxReason}
                     onChange={(e) => setAuxReason(e.target.value)}
                   >
-                    <option value="CLIENT_CALIBRATION">Client calibration</option>
-                    <option value="NEW_SOW_ONBOARDING">New SOW onboarding</option>
+                    <option value="CLIENT_CALIBRATION">
+                      Client calibration
+                    </option>
+                    <option value="NEW_SOW_ONBOARDING">
+                      New SOW onboarding
+                    </option>
                     <option value="QA_FEEDBACK">QA feedback</option>
-                    <option value="COMPLIANCE_TRAINING">Compliance training</option>
+                    <option value="COMPLIANCE_TRAINING">
+                      Compliance training
+                    </option>
                     <option value="EHR_DOWN">EHR down</option>
                     <option value="VPN_ISSUE">VPN issue</option>
                     <option value="SYSTEM_HARDWARE">System hardware</option>
@@ -403,9 +493,24 @@ export default function ProductionPage() {
                     <option value="OTHER">Other</option>
                   </select>
                 </label>
-                <Input label="Minutes" type="number" value={auxMinutes} onChange={(e) => setAuxMinutes(e.target.value)} />
-                <Input label="Start (optional)" type="datetime-local" value={auxStart} onChange={(e) => setAuxStart(e.target.value)} />
-                <Input label="End (optional)" type="datetime-local" value={auxEnd} onChange={(e) => setAuxEnd(e.target.value)} />
+                <Input
+                  label="Minutes"
+                  type="number"
+                  value={auxMinutes}
+                  onChange={(e) => setAuxMinutes(e.target.value)}
+                />
+                <Input
+                  label="Start (optional)"
+                  type="datetime-local"
+                  value={auxStart}
+                  onChange={(e) => setAuxStart(e.target.value)}
+                />
+                <Input
+                  label="End (optional)"
+                  type="datetime-local"
+                  value={auxEnd}
+                  onChange={(e) => setAuxEnd(e.target.value)}
+                />
               </div>
               <Button
                 variant="outline"
@@ -416,8 +521,12 @@ export default function ProductionPage() {
                       aux_type: auxType,
                       reason_code: auxReason,
                       minutes: Number(auxMinutes) || 1,
-                      start_time: auxStart ? new Date(auxStart).toISOString() : undefined,
-                      end_time: auxEnd ? new Date(auxEnd).toISOString() : undefined,
+                      start_time: auxStart
+                        ? new Date(auxStart).toISOString()
+                        : undefined,
+                      end_time: auxEnd
+                        ? new Date(auxEnd).toISOString()
+                        : undefined,
                     },
                   ])
                 }
@@ -425,7 +534,7 @@ export default function ProductionPage() {
                 <Plus className="h-4 w-4" aria-hidden="true" />
                 Add aux row
               </Button>
-              <ul className="text-[13px]">
+              <ul className="text-[16px] leading-6">
                 {auxRows.map((row, idx) => (
                   <li key={`${row.reason_code}-${idx}`}>
                     {row.aux_type} · {row.reason_code} · {row.minutes} min
@@ -436,18 +545,32 @@ export default function ProductionPage() {
 
             <Card className="space-y-3 p-4">
               <Input
-                label={sheet.remarks_required ? "Remarks (required, min 10 characters)" : "Remarks"}
+                label={
+                  sheet.remarks_required
+                    ? "Remarks (required, min 10 characters)"
+                    : "Remarks"
+                }
                 value={remarks}
                 onChange={(e) => setRemarks(e.target.value)}
               />
-              <p className="text-[12px] text-[var(--karya-text-muted)]">
-                Keep remarks operational. Patient identifiers, dates of birth, and SSNs are rejected.
+              <p className="karya-caption text-[var(--karya-text-muted)]">
+                Keep remarks operational. Patient identifiers, dates of birth,
+                and SSNs are rejected.
               </p>
               <div className="flex gap-2">
-                <Button variant="outline" loading={saveMut.isPending} onClick={() => saveMut.mutate(false)} disabled={sheet.is_payroll_locked}>
+                <Button
+                  variant="outline"
+                  loading={saveMut.isPending}
+                  onClick={() => saveMut.mutate(false)}
+                  disabled={sheet.is_payroll_locked}
+                >
                   Save draft
                 </Button>
-                <Button loading={saveMut.isPending} onClick={() => saveMut.mutate(true)} disabled={sheet.is_payroll_locked}>
+                <Button
+                  loading={saveMut.isPending}
+                  onClick={() => saveMut.mutate(true)}
+                  disabled={sheet.is_payroll_locked}
+                >
                   Submit sheet
                 </Button>
               </div>
@@ -457,8 +580,9 @@ export default function ProductionPage() {
 
         {tab === "team" && dashQ.data && (
           <div className="space-y-3">
-            <p className="text-[14px]">
-              Team adjusted efficiency {pct(dashQ.data.team_adjusted_efficiency_pct)} · Utilization{" "}
+            <p className="text-[16px] leading-6">
+              Team adjusted efficiency{" "}
+              {pct(dashQ.data.team_adjusted_efficiency_pct)} · Utilization{" "}
               {pct(dashQ.data.team_utilization_pct)}
             </p>
             <DataTable
@@ -476,13 +600,22 @@ export default function ProductionPage() {
           <div className="grid gap-4 lg:grid-cols-2">
             <Card className="space-y-3 p-4">
               <h2 className="font-semibold">SOW catalog</h2>
-              <Input label="Search or new SOW name" value={sowName} onChange={(e) => setSowName(e.target.value)} />
-              <Button onClick={() => createSowMut.mutate()} disabled={sowName.trim().length < 2}>
+              <Input
+                label="Search or new SOW name"
+                value={sowName}
+                onChange={(e) => setSowName(e.target.value)}
+              />
+              <Button
+                onClick={() => createSowMut.mutate()}
+                disabled={sowName.trim().length < 2}
+              >
                 Add SOW
               </Button>
-              <ul className="divide-y divide-[var(--karya-border-default)] text-[13px]">
+              <ul className="divide-y divide-[var(--karya-border-default)] text-[16px] leading-6">
                 {(sowsQ.data ?? [])
-                  .filter((s) => s.name.toLowerCase().includes(sowName.trim().toLowerCase()))
+                  .filter((s) =>
+                    s.name.toLowerCase().includes(sowName.trim().toLowerCase()),
+                  )
                   .map((s) => (
                     <li key={s.id} className="py-2">
                       {s.name} · {s.rcm_phase} · {s.uom}
@@ -494,19 +627,30 @@ export default function ProductionPage() {
               <h2 className="font-semibold">RCM clients and assignment</h2>
               {me?.permissions.includes("production.catalog.global") && (
                 <>
-                  <Input label="Client name" value={clientName} onChange={(e) => setClientName(e.target.value)} />
-                  <Button onClick={() => createClientMut.mutate()} disabled={clientName.trim().length < 2}>
+                  <Input
+                    label="Client name"
+                    value={clientName}
+                    onChange={(e) => setClientName(e.target.value)}
+                  />
+                  <Button
+                    onClick={() => createClientMut.mutate()}
+                    disabled={clientName.trim().length < 2}
+                  >
                     Add client
                   </Button>
                 </>
               )}
-              <ul className="text-[13px]">
+              <ul className="text-[16px] leading-6">
                 {(clientsQ.data ?? []).map((c) => (
                   <li key={c.id}>{c.name}</li>
                 ))}
               </ul>
-              <Input label="Employee ID" value={assignEmp} onChange={(e) => setAssignEmp(e.target.value)} />
-              <label className="text-[13px]">
+              <Input
+                label="Employee ID"
+                value={assignEmp}
+                onChange={(e) => setAssignEmp(e.target.value)}
+              />
+              <label className="text-[16px] leading-6">
                 SOW
                 <select
                   className="mt-1 h-10 w-full rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] px-3"
@@ -521,7 +665,10 @@ export default function ProductionPage() {
                   ))}
                 </select>
               </label>
-              <Button onClick={() => assignMut.mutate()} disabled={!assignEmp || !assignSow}>
+              <Button
+                onClick={() => assignMut.mutate()}
+                disabled={!assignEmp || !assignSow}
+              >
                 Assign SOW
               </Button>
             </Card>

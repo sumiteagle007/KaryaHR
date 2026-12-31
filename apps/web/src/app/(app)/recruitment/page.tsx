@@ -196,14 +196,20 @@ export default function RecruitmentPage() {
   const canViewAts = Boolean(me?.permissions.includes("recruitment.view"));
   const canCreate = Boolean(me?.permissions.includes("recruitment.create"));
   const canEdit = Boolean(me?.permissions.includes("recruitment.edit"));
-  const canApproveReq = Boolean(me?.permissions.includes("recruitment.approve"));
+  const canApproveReq = Boolean(
+    me?.permissions.includes("recruitment.approve"),
+  );
   const canFeedback = Boolean(
-    me?.permissions.includes("recruitment.feedback") || me?.permissions.includes("recruitment.edit")
+    me?.permissions.includes("recruitment.feedback") ||
+    me?.permissions.includes("recruitment.edit"),
   );
   const canReferral = Boolean(
-    me?.permissions.includes("recruitment.referral") || me?.permissions.includes("recruitment.create")
+    me?.permissions.includes("recruitment.referral") ||
+    me?.permissions.includes("recruitment.create"),
   );
-  const canViewComp = Boolean(me?.sensitive_flags.includes("emp.compensation.view"));
+  const canViewComp = Boolean(
+    me?.sensitive_flags.includes("emp.compensation.view"),
+  );
 
   const defaultTab = canViewAts || canReferral ? "jobs" : "interviews";
   const [tab, setTab] = React.useState<string>(defaultTab);
@@ -212,9 +218,12 @@ export default function RecruitmentPage() {
   // Drawers
   const [jobDrawerOpen, setJobDrawerOpen] = React.useState(false);
   const [reqDrawerOpen, setReqDrawerOpen] = React.useState(false);
-  const [candidateDrawerJob, setCandidateDrawerJob] = React.useState<JobPostingRow | null>(null);
-  const [selectedCandidate, setSelectedCandidate] = React.useState<CandidateRow | null>(null);
-  const [scorecardInterview, setScorecardInterview] = React.useState<InterviewRow | null>(null);
+  const [candidateDrawerJob, setCandidateDrawerJob] =
+    React.useState<JobPostingRow | null>(null);
+  const [selectedCandidate, setSelectedCandidate] =
+    React.useState<CandidateRow | null>(null);
+  const [scorecardInterview, setScorecardInterview] =
+    React.useState<InterviewRow | null>(null);
   const [latestIssuedToken, setLatestIssuedToken] = React.useState<{
     offerNumber: string;
     token: string;
@@ -235,7 +244,8 @@ export default function RecruitmentPage() {
   const desigsQ = useQuery({
     queryKey: ["org", "designations", me?.tenant_id],
     enabled: Boolean(token && canCreate),
-    queryFn: () => apiFetch<DesignationOption[]>("/org/designations", { token }),
+    queryFn: () =>
+      apiFetch<DesignationOption[]>("/org/designations", { token }),
   });
 
   // Recruitment queries
@@ -247,26 +257,38 @@ export default function RecruitmentPage() {
 
   const candidatesQ = useQuery({
     queryKey: ["recruitment", "candidates", me?.tenant_id, stageFilter],
-    enabled: Boolean(token && canViewAts && (tab === "candidates" || Boolean(selectedCandidate))),
+    enabled: Boolean(
+      token &&
+      canViewAts &&
+      (tab === "candidates" || Boolean(selectedCandidate)),
+    ),
     queryFn: () =>
       apiFetch<CandidateRow[]>(
         stageFilter === "all"
           ? "/recruitment/candidates"
           : `/recruitment/candidates?stage=${encodeURIComponent(stageFilter)}`,
-        { token }
+        { token },
       ),
   });
 
   const interviewsQ = useQuery({
     queryKey: ["recruitment", "interviews", me?.tenant_id],
-    enabled: Boolean(token && (canViewAts || canFeedback) && tab === "interviews"),
-    queryFn: () => apiFetch<InterviewRow[]>("/recruitment/interviews", { token }),
+    enabled: Boolean(
+      token && (canViewAts || canFeedback) && tab === "interviews",
+    ),
+    queryFn: () =>
+      apiFetch<InterviewRow[]>("/recruitment/interviews", { token }),
   });
 
   const requisitionsQ = useQuery({
     queryKey: ["recruitment", "requisitions", me?.tenant_id],
-    enabled: Boolean(token && (canViewAts || canCreate) && (tab === "requisitions" || jobDrawerOpen)),
-    queryFn: () => apiFetch<RequisitionRow[]>("/recruitment/requisitions", { token }),
+    enabled: Boolean(
+      token &&
+      (canViewAts || canCreate) &&
+      (tab === "requisitions" || jobDrawerOpen),
+    ),
+    queryFn: () =>
+      apiFetch<RequisitionRow[]>("/recruitment/requisitions", { token }),
   });
 
   const offersQ = useQuery({
@@ -287,7 +309,9 @@ export default function RecruitmentPage() {
 
   const [jobReqId, setJobReqId] = React.useState("");
   const [jobTitle, setJobTitle] = React.useState("");
-  const [workMode, setWorkMode] = React.useState<"onsite" | "hybrid" | "remote">("hybrid");
+  const [workMode, setWorkMode] = React.useState<
+    "onsite" | "hybrid" | "remote"
+  >("hybrid");
   const [empType, setEmpType] = React.useState<
     "full_time" | "part_time" | "contract" | "intern" | "consultant"
   >("full_time");
@@ -313,7 +337,9 @@ export default function RecruitmentPage() {
   const [roundName, setRoundName] = React.useState("Technical Round 1");
   const [interviewerId, setInterviewerId] = React.useState("");
   const [scheduledAt, setScheduledAt] = React.useState("2026-12-22T11:00");
-  const [interviewMode, setInterviewMode] = React.useState<"video" | "in_person" | "phone">("video");
+  const [interviewMode, setInterviewMode] = React.useState<
+    "video" | "in_person" | "phone"
+  >("video");
   const [meetingLink, setMeetingLink] = React.useState("");
   const [offerCtc, setOfferCtc] = React.useState("");
   const [joiningBonus, setJoiningBonus] = React.useState("0");
@@ -323,7 +349,9 @@ export default function RecruitmentPage() {
   const [scoreRating, setScoreRating] = React.useState("4.50");
   const [compTech, setCompTech] = React.useState("4.50");
   const [compCulture, setCompCulture] = React.useState("4.50");
-  const [scoreRec, setScoreRec] = React.useState<"strong_hire" | "hire" | "hold" | "no_hire">("hire");
+  const [scoreRec, setScoreRec] = React.useState<
+    "strong_hire" | "hire" | "hold" | "no_hire"
+  >("hire");
   const [scoreFeedback, setScoreFeedback] = React.useState("");
 
   React.useEffect(() => {
@@ -360,7 +388,9 @@ export default function RecruitmentPage() {
       setReqDrawerOpen(false);
       setReqTitle("");
       setJustification("");
-      void queryClient.invalidateQueries({ queryKey: ["recruitment", "requisitions"] });
+      void queryClient.invalidateQueries({
+        queryKey: ["recruitment", "requisitions"],
+      });
       pushToast({
         tone: "success",
         title: `Requisition ${created.req_code} submitted to Task Inbox.`,
@@ -369,20 +399,31 @@ export default function RecruitmentPage() {
     onError: (err: unknown) => {
       pushToast({
         tone: "danger",
-        title: err instanceof ApiError ? err.message : "Failed to raise requisition.",
+        title:
+          err instanceof ApiError
+            ? err.message
+            : "Failed to raise requisition.",
       });
     },
   });
 
   const decideReqMut = useMutation({
-    mutationFn: ({ id, decision }: { id: string; decision: "approve" | "reject" }) =>
+    mutationFn: ({
+      id,
+      decision,
+    }: {
+      id: string;
+      decision: "approve" | "reject";
+    }) =>
       apiFetch<RequisitionRow>(`/recruitment/requisitions/${id}/decision`, {
         method: "POST",
         token,
         body: JSON.stringify({ decision }),
       }),
     onSuccess: (updated) => {
-      void queryClient.invalidateQueries({ queryKey: ["recruitment", "requisitions"] });
+      void queryClient.invalidateQueries({
+        queryKey: ["recruitment", "requisitions"],
+      });
       pushToast({
         tone: updated.status === "approved" ? "success" : "warning",
         title: `Requisition ${updated.req_code} marked ${formatLabel(updated.status)}.`,
@@ -428,19 +469,29 @@ export default function RecruitmentPage() {
       void queryClient.invalidateQueries({ queryKey: ["recruitment", "jobs"] });
       pushToast({
         tone: "success",
-        title: "Job opening published to Careers Page & Employee Referral board.",
+        title:
+          "Job opening published to Careers Page & Employee Referral board.",
       });
     },
     onError: (err: unknown) => {
       pushToast({
         tone: "danger",
-        title: err instanceof ApiError ? err.message : "Failed to create job opening.",
+        title:
+          err instanceof ApiError
+            ? err.message
+            : "Failed to create job opening.",
       });
     },
   });
 
   const jobStatusMut = useMutation({
-    mutationFn: ({ id, status }: { id: string; status: "published" | "paused" | "closed" }) =>
+    mutationFn: ({
+      id,
+      status,
+    }: {
+      id: string;
+      status: "published" | "paused" | "closed";
+    }) =>
       apiFetch<JobPostingRow>(`/recruitment/jobs/${id}/status`, {
         method: "POST",
         token,
@@ -448,7 +499,10 @@ export default function RecruitmentPage() {
       }),
     onSuccess: (updated) => {
       void queryClient.invalidateQueries({ queryKey: ["recruitment", "jobs"] });
-      pushToast({ tone: "info", title: `${updated.title} is now ${formatLabel(updated.status)}.` });
+      pushToast({
+        tone: "info",
+        title: `${updated.title} is now ${formatLabel(updated.status)}.`,
+      });
     },
   });
 
@@ -479,7 +533,9 @@ export default function RecruitmentPage() {
       setCandEmail("");
       setCandPhone("");
       setCandNotes("");
-      void queryClient.invalidateQueries({ queryKey: ["recruitment", "candidates"] });
+      void queryClient.invalidateQueries({
+        queryKey: ["recruitment", "candidates"],
+      });
       pushToast({
         tone: "success",
         title: `${created.full_name} added to ${created.job_title} pipeline.`,
@@ -488,7 +544,8 @@ export default function RecruitmentPage() {
     onError: (err: unknown) => {
       pushToast({
         tone: "danger",
-        title: err instanceof ApiError ? err.message : "Failed to submit candidate.",
+        title:
+          err instanceof ApiError ? err.message : "Failed to submit candidate.",
       });
     },
   });
@@ -496,19 +553,24 @@ export default function RecruitmentPage() {
   const moveStageMut = useMutation({
     mutationFn: () => {
       if (!selectedCandidate) throw new Error("No candidate selected.");
-      return apiFetch<CandidateRow>(`/recruitment/candidates/${selectedCandidate.id}/stage`, {
-        method: "POST",
-        token,
-        body: JSON.stringify({
-          target_stage: nextStage,
-          rejection_reason: nextStage === "rejected" ? rejectionReason : null,
-        }),
-      });
+      return apiFetch<CandidateRow>(
+        `/recruitment/candidates/${selectedCandidate.id}/stage`,
+        {
+          method: "POST",
+          token,
+          body: JSON.stringify({
+            target_stage: nextStage,
+            rejection_reason: nextStage === "rejected" ? rejectionReason : null,
+          }),
+        },
+      );
     },
     onSuccess: (updated) => {
       setSelectedCandidate(updated);
       setRejectionReason("");
-      void queryClient.invalidateQueries({ queryKey: ["recruitment", "candidates"] });
+      void queryClient.invalidateQueries({
+        queryKey: ["recruitment", "candidates"],
+      });
       pushToast({
         tone: "success",
         title: `${updated.full_name} moved to ${formatLabel(updated.stage)}.`,
@@ -540,8 +602,12 @@ export default function RecruitmentPage() {
       });
     },
     onSuccess: (created) => {
-      void queryClient.invalidateQueries({ queryKey: ["recruitment", "interviews"] });
-      void queryClient.invalidateQueries({ queryKey: ["recruitment", "candidates"] });
+      void queryClient.invalidateQueries({
+        queryKey: ["recruitment", "interviews"],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["recruitment", "candidates"],
+      });
       pushToast({
         tone: "success",
         title: `Scheduled ${created.round_name} for ${created.candidate_name}.`,
@@ -550,7 +616,10 @@ export default function RecruitmentPage() {
     onError: (err: unknown) => {
       pushToast({
         tone: "danger",
-        title: err instanceof ApiError ? err.message : "Failed to schedule interview.",
+        title:
+          err instanceof ApiError
+            ? err.message
+            : "Failed to schedule interview.",
       });
     },
   });
@@ -576,8 +645,12 @@ export default function RecruitmentPage() {
         token: offer.candidate_portal_token ?? "",
         warnings: offer.budget_warnings,
       });
-      void queryClient.invalidateQueries({ queryKey: ["recruitment", "offers"] });
-      void queryClient.invalidateQueries({ queryKey: ["recruitment", "candidates"] });
+      void queryClient.invalidateQueries({
+        queryKey: ["recruitment", "offers"],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["recruitment", "candidates"],
+      });
       pushToast({
         tone: offer.budget_warnings.length > 0 ? "warning" : "success",
         title: `Offer ${offer.offer_number} issued to ${offer.candidate_name}.`,
@@ -586,7 +659,8 @@ export default function RecruitmentPage() {
     onError: (err: unknown) => {
       pushToast({
         tone: "danger",
-        title: err instanceof ApiError ? err.message : "Failed to issue job offer.",
+        title:
+          err instanceof ApiError ? err.message : "Failed to issue job offer.",
       });
     },
   });
@@ -594,25 +668,32 @@ export default function RecruitmentPage() {
   const submitScorecardMut = useMutation({
     mutationFn: () => {
       if (!scorecardInterview) throw new Error("No interview selected.");
-      return apiFetch<InterviewRow>(`/recruitment/interviews/${scorecardInterview.id}/scorecard`, {
-        method: "POST",
-        token,
-        body: JSON.stringify({
-          rating: scoreRating,
-          competency_scores: {
-            technical: compTech,
-            culture_add: compCulture,
-          },
-          recommendation: scoreRec,
-          feedback: scoreFeedback,
-        }),
-      });
+      return apiFetch<InterviewRow>(
+        `/recruitment/interviews/${scorecardInterview.id}/scorecard`,
+        {
+          method: "POST",
+          token,
+          body: JSON.stringify({
+            rating: scoreRating,
+            competency_scores: {
+              technical: compTech,
+              culture_add: compCulture,
+            },
+            recommendation: scoreRec,
+            feedback: scoreFeedback,
+          }),
+        },
+      );
     },
     onSuccess: (updated) => {
       setScorecardInterview(null);
       setScoreFeedback("");
-      void queryClient.invalidateQueries({ queryKey: ["recruitment", "interviews"] });
-      void queryClient.invalidateQueries({ queryKey: ["recruitment", "candidates"] });
+      void queryClient.invalidateQueries({
+        queryKey: ["recruitment", "interviews"],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["recruitment", "candidates"],
+      });
       pushToast({
         tone: "success",
         title: `Scorecard submitted (${updated.rating} ★ — ${updated.recommendation}).`,
@@ -621,13 +702,17 @@ export default function RecruitmentPage() {
     onError: (err: unknown) => {
       pushToast({
         tone: "danger",
-        title: err instanceof ApiError ? err.message : "Scorecard submission failed.",
+        title:
+          err instanceof ApiError
+            ? err.message
+            : "Scorecard submission failed.",
       });
     },
   });
 
   const downloadOfferPdf = async (offerId: string, offerNo: string) => {
-    const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
+    const base =
+      process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
     const res = await fetch(`${base}/recruitment/offers/${offerId}/pdf`, {
       headers: { Authorization: `Bearer ${token ?? ""}` },
     });
@@ -656,9 +741,10 @@ export default function RecruitmentPage() {
       sortValue: (r) => r.title,
       render: (r) => (
         <div>
-          <div className="font-medium text-[13.5px]">{r.title}</div>
-          <div className="text-[12px] text-[var(--karya-text-secondary)]">
-            {formatLabel(r.employment_type)} • {formatLabel(r.work_mode)} • {r.experience_min_years}
+          <div className="font-medium text-[16px] leading-6">{r.title}</div>
+          <div className="karya-caption text-[var(--karya-text-secondary)]">
+            {formatLabel(r.employment_type)} • {formatLabel(r.work_mode)} •{" "}
+            {r.experience_min_years}
             {r.experience_max_years ? `–${r.experience_max_years}` : "+"} yrs
           </div>
         </div>
@@ -668,7 +754,9 @@ export default function RecruitmentPage() {
       key: "openings",
       header: "Openings",
       align: "right",
-      render: (r) => <span className="tabular-nums font-medium">{r.openings_count}</span>,
+      render: (r) => (
+        <span className="tabular-nums font-medium">{r.openings_count}</span>
+      ),
     },
     {
       key: "skills",
@@ -678,7 +766,7 @@ export default function RecruitmentPage() {
           {r.skills.slice(0, 3).map((s) => (
             <span
               key={s}
-              className="rounded bg-[var(--karya-bg-subtle)] px-1.5 py-0.5 text-[11px] text-[var(--karya-text-secondary)]"
+              className="rounded bg-[var(--karya-bg-subtle)] px-2 py-0.5 karya-caption text-[var(--karya-text-secondary)]"
             >
               {s}
             </span>
@@ -690,7 +778,9 @@ export default function RecruitmentPage() {
       key: "status",
       header: "Status",
       render: (r) => (
-        <StatusBadge tone={statusTone[r.status] ?? "neutral"}>{formatLabel(r.status)}</StatusBadge>
+        <StatusBadge tone={statusTone[r.status] ?? "neutral"}>
+          {formatLabel(r.status)}
+        </StatusBadge>
       ),
     },
     {
@@ -698,7 +788,10 @@ export default function RecruitmentPage() {
       header: "Actions",
       align: "right",
       render: (r) => (
-        <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
+        <div
+          className="flex items-center justify-end gap-2"
+          onClick={(e) => e.stopPropagation()}
+        >
           {canReferral && r.status === "published" && (
             <Button
               size="sm"
@@ -715,7 +808,9 @@ export default function RecruitmentPage() {
             <Button
               size="sm"
               variant="ghost"
-              onClick={() => jobStatusMut.mutate({ id: r.id, status: "paused" })}
+              onClick={() =>
+                jobStatusMut.mutate({ id: r.id, status: "paused" })
+              }
             >
               Pause
             </Button>
@@ -724,7 +819,9 @@ export default function RecruitmentPage() {
             <Button
               size="sm"
               variant="ghost"
-              onClick={() => jobStatusMut.mutate({ id: r.id, status: "published" })}
+              onClick={() =>
+                jobStatusMut.mutate({ id: r.id, status: "published" })
+              }
             >
               Publish
             </Button>
@@ -743,7 +840,9 @@ export default function RecruitmentPage() {
       render: (r) => (
         <div>
           <div className="font-medium">{r.full_name}</div>
-          <div className="text-[12px] text-[var(--karya-text-secondary)]">{r.email}</div>
+          <div className="karya-caption text-[var(--karya-text-secondary)]">
+            {r.email}
+          </div>
         </div>
       ),
     },
@@ -765,7 +864,7 @@ export default function RecruitmentPage() {
       key: "exp",
       header: "Exp / Notice",
       render: (r) => (
-        <span className="tabular-nums text-[12.5px]">
+        <span className="tabular-nums karya-caption">
           {r.total_experience_years} yrs • {r.notice_period_days ?? "—"}d
         </span>
       ),
@@ -775,8 +874,12 @@ export default function RecruitmentPage() {
       header: "Expected CTC",
       align: "right",
       render: (r) => (
-        <span className="tabular-nums text-[12.5px]">
-          {!canViewComp ? "Restricted" : r.expected_ctc ? `₹${r.expected_ctc}` : "—"}
+        <span className="tabular-nums karya-caption">
+          {!canViewComp
+            ? "Restricted"
+            : r.expected_ctc
+              ? `₹${r.expected_ctc}`
+              : "—"}
         </span>
       ),
     },
@@ -798,7 +901,9 @@ export default function RecruitmentPage() {
       key: "stage",
       header: "Pipeline Stage",
       render: (r) => (
-        <StatusBadge tone={statusTone[r.stage] ?? "neutral"}>{formatLabel(r.stage)}</StatusBadge>
+        <StatusBadge tone={statusTone[r.stage] ?? "neutral"}>
+          {formatLabel(r.stage)}
+        </StatusBadge>
       ),
     },
   ];
@@ -810,7 +915,9 @@ export default function RecruitmentPage() {
       render: (r) => (
         <div>
           <div className="font-medium">{r.candidate_name}</div>
-          <div className="text-[12px] text-[var(--karya-text-secondary)]">{r.job_title}</div>
+          <div className="karya-caption text-[var(--karya-text-secondary)]">
+            {r.job_title}
+          </div>
         </div>
       ),
     },
@@ -820,7 +927,7 @@ export default function RecruitmentPage() {
       render: (r) => (
         <div>
           <div className="font-medium">{r.round_name}</div>
-          <div className="text-[12px] text-[var(--karya-text-secondary)]">
+          <div className="karya-caption text-[var(--karya-text-secondary)]">
             {formatLabel(r.mode)} • {r.duration_mins} mins
           </div>
         </div>
@@ -830,7 +937,7 @@ export default function RecruitmentPage() {
       key: "when",
       header: "Scheduled At",
       render: (r) => (
-        <span className="tabular-nums text-[12.5px]">
+        <span className="tabular-nums karya-caption">
           {new Date(r.scheduled_at).toLocaleString()}
         </span>
       ),
@@ -869,7 +976,11 @@ export default function RecruitmentPage() {
             }}
           >
             <ClipboardCheck className="h-3.5 w-3.5" />
-            <span>{r.status === "completed" ? "Update Scorecard" : "Submit Scorecard"}</span>
+            <span>
+              {r.status === "completed"
+                ? "Update Scorecard"
+                : "Submit Scorecard"}
+            </span>
           </Button>
         ) : null,
     },
@@ -877,13 +988,31 @@ export default function RecruitmentPage() {
 
   const tabItems = [
     ...(canViewAts || canReferral
-      ? [{ id: "jobs", label: "Job Openings & Referrals", count: jobsQ.data?.length ?? 0 }]
+      ? [
+          {
+            id: "jobs",
+            label: "Job Openings & Referrals",
+            count: jobsQ.data?.length ?? 0,
+          },
+        ]
       : []),
     ...(canViewAts
-      ? [{ id: "candidates", label: "Candidate Pipeline (ATS)", count: candidatesQ.data?.length }]
+      ? [
+          {
+            id: "candidates",
+            label: "Candidate Pipeline (ATS)",
+            count: candidatesQ.data?.length,
+          },
+        ]
       : []),
     ...(canViewAts || canFeedback
-      ? [{ id: "interviews", label: "Interviews & Scorecards", count: interviewsQ.data?.length }]
+      ? [
+          {
+            id: "interviews",
+            label: "Interviews & Scorecards",
+            count: interviewsQ.data?.length,
+          },
+        ]
       : []),
     ...(canViewAts || canCreate
       ? [{ id: "requisitions", label: "Requisitions & Offers" }]
@@ -901,7 +1030,11 @@ export default function RecruitmentPage() {
           <div className="flex items-center gap-2">
             {canCreate && (
               <>
-                <Button variant="outline" size="sm" onClick={() => setReqDrawerOpen(true)}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setReqDrawerOpen(true)}
+                >
                   <Briefcase className="h-3.5 w-3.5" />
                   <span>Raise Requisition</span>
                 </Button>
@@ -921,11 +1054,13 @@ export default function RecruitmentPage() {
           <div className="space-y-4">
             {publicCareersPath && (
               <Card className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-                <div className="flex items-center gap-2.5 text-[13px]">
+                <div className="flex items-center gap-3 text-[16px] leading-6">
                   <Globe className="h-4 w-4 text-[var(--karya-brand)]" />
                   <div>
-                    <span className="font-medium">Hosted Public Careers Feed:</span>{" "}
-                    <code className="rounded bg-[var(--karya-bg-subtle)] px-1.5 py-0.5 text-[12px]">
+                    <span className="font-medium">
+                      Hosted Public Careers Feed:
+                    </span>{" "}
+                    <code className="rounded bg-[var(--karya-bg-subtle)] px-2 py-0.5 karya-caption">
                       {publicCareersPath}
                     </code>
                   </div>
@@ -935,7 +1070,10 @@ export default function RecruitmentPage() {
                   variant="ghost"
                   onClick={() => {
                     void copyToClipboard(publicCareersPath);
-                    pushToast({ tone: "info", title: "Public Careers endpoint copied." });
+                    pushToast({
+                      tone: "info",
+                      title: "Public Careers endpoint copied.",
+                    });
                   }}
                 >
                   <Copy className="h-3.5 w-3.5" />
@@ -958,13 +1096,13 @@ export default function RecruitmentPage() {
         {/* TAB 2: CANDIDATE PIPELINE (ATS) */}
         {tab === "candidates" && canViewAts && (
           <div className="space-y-4">
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-2">
               {PIPELINE_STAGES.map((st) => (
                 <button
                   key={st}
                   type="button"
                   onClick={() => setStageFilter(st)}
-                  className={`rounded-full border px-3 py-1 text-[12px] font-medium capitalize transition-colors ${
+                  className={`rounded-full border px-3 py-1 karya-caption font-medium capitalize transition-colors ${
                     stageFilter === st
                       ? "border-[var(--karya-brand)] bg-[var(--karya-brand-soft)] text-[var(--karya-brand)]"
                       : "border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] text-[var(--karya-text-secondary)] hover:bg-[var(--karya-bg-subtle)]"
@@ -1007,32 +1145,41 @@ export default function RecruitmentPage() {
         {tab === "requisitions" && (
           <div className="space-y-6">
             <div className="space-y-2.5">
-              <h2 className="text-[15px] font-semibold">Manpower Requisitions</h2>
+              <h2 className="text-[16px] leading-6 font-semibold">
+                Manpower Requisitions
+              </h2>
               <Card className="divide-y divide-[var(--karya-border-default)]">
                 {(requisitionsQ.data ?? []).length === 0 ? (
-                  <div className="p-8 text-center text-[13px] text-[var(--karya-text-muted)]">
+                  <div className="p-8 text-center text-[16px] leading-6 text-[var(--karya-text-muted)]">
                     No manpower requisitions raised yet.
                   </div>
                 ) : (
                   (requisitionsQ.data ?? []).map((rq) => (
                     <div
                       key={rq.id}
-                      className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5"
+                      className="flex flex-wrap items-center justify-between gap-3 px-4 py-4"
                     >
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="font-mono text-[12px] text-[var(--karya-text-secondary)]">
+                          <span className="font-mono karya-caption text-[var(--karya-text-secondary)]">
                             {rq.req_code}
                           </span>
-                          <span className="font-medium text-[14px]">{rq.title}</span>
-                          <StatusBadge tone={statusTone[rq.status] ?? "neutral"}>
+                          <span className="font-medium text-[16px] leading-6">
+                            {rq.title}
+                          </span>
+                          <StatusBadge
+                            tone={statusTone[rq.status] ?? "neutral"}
+                          >
                             {formatLabel(rq.status)}
                           </StatusBadge>
                         </div>
-                        <div className="mt-0.5 text-[12px] text-[var(--karya-text-secondary)]">
-                          Headcount: <span className="tabular-nums">{rq.hired_count}</span> /{" "}
-                          <span className="tabular-nums">{rq.headcount}</span> hired
-                          {canViewComp && (rq.budget_min_ctc || rq.budget_max_ctc)
+                        <div className="mt-1 karya-caption text-[var(--karya-text-secondary)]">
+                          Headcount:{" "}
+                          <span className="tabular-nums">{rq.hired_count}</span>{" "}
+                          / <span className="tabular-nums">{rq.headcount}</span>{" "}
+                          hired
+                          {canViewComp &&
+                          (rq.budget_min_ctc || rq.budget_max_ctc)
                             ? ` • Budget CTC: ₹${rq.budget_min_ctc ?? "0"} – ₹${rq.budget_max_ctc ?? "—"}`
                             : ""}
                         </div>
@@ -1044,7 +1191,10 @@ export default function RecruitmentPage() {
                             size="sm"
                             variant="outline"
                             onClick={() =>
-                              decideReqMut.mutate({ id: rq.id, decision: "reject" })
+                              decideReqMut.mutate({
+                                id: rq.id,
+                                decision: "reject",
+                              })
                             }
                           >
                             <XCircle className="h-3.5 w-3.5" />
@@ -1053,7 +1203,10 @@ export default function RecruitmentPage() {
                           <Button
                             size="sm"
                             onClick={() =>
-                              decideReqMut.mutate({ id: rq.id, decision: "approve" })
+                              decideReqMut.mutate({
+                                id: rq.id,
+                                decision: "approve",
+                              })
                             }
                           >
                             <CheckCircle2 className="h-3.5 w-3.5" />
@@ -1069,38 +1222,45 @@ export default function RecruitmentPage() {
 
             {canViewAts && (
               <div className="space-y-2.5">
-                <h2 className="text-[15px] font-semibold">
+                <h2 className="text-[16px] leading-6 font-semibold">
                   Job Offers &amp; Automatic Pre-Joiner Handoff
                 </h2>
                 <Card className="divide-y divide-[var(--karya-border-default)]">
                   {(offersQ.data ?? []).length === 0 ? (
-                    <div className="p-8 text-center text-[13px] text-[var(--karya-text-muted)]">
-                      No job offers issued yet. Select a candidate in the ATS pipeline to generate
-                      an offer letter.
+                    <div className="p-8 text-center text-[16px] leading-6 text-[var(--karya-text-muted)]">
+                      No job offers issued yet. Select a candidate in the ATS
+                      pipeline to generate an offer letter.
                     </div>
                   ) : (
                     (offersQ.data ?? []).map((of) => (
                       <div
                         key={of.id}
-                        className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5"
+                        className="flex flex-wrap items-center justify-between gap-3 px-4 py-4"
                       >
                         <div>
                           <div className="flex items-center gap-2">
-                            <span className="font-mono text-[12px] text-[var(--karya-text-secondary)]">
+                            <span className="font-mono karya-caption text-[var(--karya-text-secondary)]">
                               {of.offer_number}
                             </span>
-                            <span className="font-medium text-[14px]">
+                            <span className="font-medium text-[16px] leading-6">
                               {of.candidate_name} — {of.job_title}
                             </span>
-                            <StatusBadge tone={statusTone[of.status] ?? "neutral"}>
+                            <StatusBadge
+                              tone={statusTone[of.status] ?? "neutral"}
+                            >
                               {formatLabel(of.status)}
                             </StatusBadge>
                             {of.pre_joiner_id && (
-                              <StatusBadge tone="success">Pre-Joiner Provisioned</StatusBadge>
+                              <StatusBadge tone="success">
+                                Pre-Joiner Provisioned
+                              </StatusBadge>
                             )}
                           </div>
-                          <div className="mt-0.5 text-[12px] text-[var(--karya-text-secondary)]">
-                            Proposed DOJ: <span className="tabular-nums">{of.proposed_doj}</span>
+                          <div className="mt-1 karya-caption text-[var(--karya-text-secondary)]">
+                            Proposed DOJ:{" "}
+                            <span className="tabular-nums">
+                              {of.proposed_doj}
+                            </span>
                             {canViewComp && of.offered_annual_ctc
                               ? ` • Annual CTC: ₹${of.offered_annual_ctc}`
                               : " • Annual CTC: Restricted"}
@@ -1111,7 +1271,9 @@ export default function RecruitmentPage() {
                           <Button
                             size="sm"
                             variant="outline"
-                            onClick={() => void downloadOfferPdf(of.id, of.offer_number)}
+                            onClick={() =>
+                              void downloadOfferPdf(of.id, of.offer_number)
+                            }
                           >
                             <FileDown className="h-3.5 w-3.5" />
                             <span>Offer PDF</span>
@@ -1143,12 +1305,14 @@ export default function RecruitmentPage() {
             placeholder="e.g., Senior Backend Engineer"
           />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div className="flex flex-col gap-1.5">
-              <label className="text-[13px] font-medium">Branch</label>
+            <div className="flex flex-col gap-2">
+              <label className="text-[16px] leading-6 font-medium">
+                Branch
+              </label>
               <select
                 value={branchId}
                 onChange={(e) => setBranchId(e.target.value)}
-                className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[13px]"
+                className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[16px] leading-6"
               >
                 {(branchesQ.data ?? []).map((b) => (
                   <option key={b.id} value={b.id}>
@@ -1157,12 +1321,14 @@ export default function RecruitmentPage() {
                 ))}
               </select>
             </div>
-            <div className="flex flex-col gap-1.5">
-              <label className="text-[13px] font-medium">Department</label>
+            <div className="flex flex-col gap-2">
+              <label className="text-[16px] leading-6 font-medium">
+                Department
+              </label>
               <select
                 value={deptId}
                 onChange={(e) => setDeptId(e.target.value)}
-                className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[13px]"
+                className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[16px] leading-6"
               >
                 {(deptsQ.data ?? []).map((d) => (
                   <option key={d.id} value={d.id}>
@@ -1171,12 +1337,14 @@ export default function RecruitmentPage() {
                 ))}
               </select>
             </div>
-            <div className="flex flex-col gap-1.5">
-              <label className="text-[13px] font-medium">Designation</label>
+            <div className="flex flex-col gap-2">
+              <label className="text-[16px] leading-6 font-medium">
+                Designation
+              </label>
               <select
                 value={desigId}
                 onChange={(e) => setDesigId(e.target.value)}
-                className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[13px]"
+                className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[16px] leading-6"
               >
                 {(desigsQ.data ?? []).map((d) => (
                   <option key={d.id} value={d.id}>
@@ -1220,7 +1388,9 @@ export default function RecruitmentPage() {
           <Button
             className="w-full"
             loading={createReqMut.isPending}
-            disabled={!reqTitle || !justification || !branchId || !deptId || !desigId}
+            disabled={
+              !reqTitle || !justification || !branchId || !deptId || !desigId
+            }
             onClick={() => createReqMut.mutate()}
           >
             Submit Requisition for Approval
@@ -1236,12 +1406,14 @@ export default function RecruitmentPage() {
         description="Publishes simultaneously to your Hosted Public Careers Page and Internal Referral board."
       >
         <div className="space-y-4">
-          <div className="flex flex-col gap-1.5">
-            <label className="text-[13px] font-medium">Linked Approved Requisition (Optional)</label>
+          <div className="flex flex-col gap-2">
+            <label className="text-[16px] leading-6 font-medium">
+              Linked Approved Requisition (Optional)
+            </label>
             <select
               value={jobReqId}
               onChange={(e) => setJobReqId(e.target.value)}
-              className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[13px]"
+              className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[16px] leading-6"
             >
               <option value="">— Standalone Job Opening —</option>
               {(requisitionsQ.data ?? [])
@@ -1263,20 +1435,26 @@ export default function RecruitmentPage() {
           />
 
           <div className="grid grid-cols-2 gap-3">
-            <div className="flex flex-col gap-1.5">
-              <label className="text-[13px] font-medium">Work Mode</label>
+            <div className="flex flex-col gap-2">
+              <label className="text-[16px] leading-6 font-medium">
+                Work Mode
+              </label>
               <select
                 value={workMode}
-                onChange={(e) => setWorkMode(e.target.value as "onsite" | "hybrid" | "remote")}
-                className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[13px]"
+                onChange={(e) =>
+                  setWorkMode(e.target.value as "onsite" | "hybrid" | "remote")
+                }
+                className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[16px] leading-6"
               >
                 <option value="onsite">Onsite</option>
                 <option value="hybrid">Hybrid</option>
                 <option value="remote">Remote</option>
               </select>
             </div>
-            <div className="flex flex-col gap-1.5">
-              <label className="text-[13px] font-medium">Employment Type</label>
+            <div className="flex flex-col gap-2">
+              <label className="text-[16px] leading-6 font-medium">
+                Employment Type
+              </label>
               <select
                 value={empType}
                 onChange={(e) =>
@@ -1286,10 +1464,10 @@ export default function RecruitmentPage() {
                       | "part_time"
                       | "contract"
                       | "intern"
-                      | "consultant"
+                      | "consultant",
                   )
                 }
-                className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[13px]"
+                className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[16px] leading-6"
               >
                 <option value="full_time">Full Time</option>
                 <option value="contract">Contract</option>
@@ -1330,21 +1508,29 @@ export default function RecruitmentPage() {
             onChange={(e) => setSkillsCsv(e.target.value)}
           />
 
-          <div className="flex flex-col gap-1.5">
-            <label className="text-[13px] font-medium">Role Description (min 15 chars) *</label>
+          <div className="flex flex-col gap-2">
+            <label className="text-[16px] leading-6 font-medium">
+              Role Description (min 15 chars) *
+            </label>
             <textarea
               rows={4}
               value={jobDesc}
               onChange={(e) => setJobDesc(e.target.value)}
               placeholder="Responsibilities, must-have skills, and team impact..."
-              className="rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] p-3 text-[13px]"
+              className="rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] p-3 text-[16px] leading-6"
             />
           </div>
 
           <Button
             className="w-full"
             loading={createJobMut.isPending}
-            disabled={!jobTitle || jobDesc.trim().length < 15 || !branchId || !deptId || !desigId}
+            disabled={
+              !jobTitle ||
+              jobDesc.trim().length < 15 ||
+              !branchId ||
+              !deptId ||
+              !desigId
+            }
             onClick={() => createJobMut.mutate()}
           >
             Publish Job Opening
@@ -1357,7 +1543,9 @@ export default function RecruitmentPage() {
         open={Boolean(candidateDrawerJob)}
         onClose={() => setCandidateDrawerJob(null)}
         title={canCreate ? "Add Candidate to Pipeline" : "Refer a Candidate"}
-        description={candidateDrawerJob ? `Role: ${candidateDrawerJob.title}` : undefined}
+        description={
+          candidateDrawerJob ? `Role: ${candidateDrawerJob.title}` : undefined
+        }
       >
         <div className="space-y-4">
           <Input
@@ -1415,7 +1603,9 @@ export default function RecruitmentPage() {
             onClick={() => addCandidateMut.mutate()}
           >
             <Send className="h-3.5 w-3.5" />
-            <span>{canCreate ? "Add Candidate" : "Submit Employee Referral"}</span>
+            <span>
+              {canCreate ? "Add Candidate" : "Submit Employee Referral"}
+            </span>
           </Button>
         </div>
       </Drawer>
@@ -1425,7 +1615,9 @@ export default function RecruitmentPage() {
         open={Boolean(selectedCandidate)}
         onClose={() => setSelectedCandidate(null)}
         width="lg"
-        title={selectedCandidate ? selectedCandidate.full_name : "Candidate Profile"}
+        title={
+          selectedCandidate ? selectedCandidate.full_name : "Candidate Profile"
+        }
         description={
           selectedCandidate
             ? `${selectedCandidate.job_title} • ${selectedCandidate.email}`
@@ -1434,33 +1626,47 @@ export default function RecruitmentPage() {
       >
         {selectedCandidate && (
           <div className="space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--karya-radius-md)] bg-[var(--karya-bg-subtle)] px-4 py-3 text-[13px]">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--karya-radius-md)] bg-[var(--karya-bg-subtle)] px-4 py-3 text-[16px] leading-6">
               <div>
-                <span className="text-[var(--karya-text-secondary)]">Current Stage:</span>{" "}
-                <StatusBadge tone={statusTone[selectedCandidate.stage] ?? "neutral"}>
+                <span className="text-[var(--karya-text-secondary)]">
+                  Current Stage:
+                </span>{" "}
+                <StatusBadge
+                  tone={statusTone[selectedCandidate.stage] ?? "neutral"}
+                >
                   {formatLabel(selectedCandidate.stage)}
                 </StatusBadge>
               </div>
               <div>
-                <span className="text-[var(--karya-text-secondary)]">Overall Rating:</span>{" "}
+                <span className="text-[var(--karya-text-secondary)]">
+                  Overall Rating:
+                </span>{" "}
                 <span className="tabular-nums font-semibold">
-                  {selectedCandidate.overall_score ? `${selectedCandidate.overall_score} ★` : "—"}
+                  {selectedCandidate.overall_score
+                    ? `${selectedCandidate.overall_score} ★`
+                    : "—"}
                 </span>
               </div>
             </div>
 
             {canEdit && selectedCandidate.stage !== "hired" && (
               <Card className="space-y-3 p-4">
-                <h3 className="text-[14px] font-semibold">1. Advance Pipeline Stage</h3>
+                <h3 className="text-[16px] leading-6 font-semibold">
+                  1. Advance Pipeline Stage
+                </h3>
                 <div className="flex flex-wrap items-end gap-3">
-                  <div className="flex flex-1 flex-col gap-1.5">
-                    <label className="text-[12px] font-medium">Target Stage</label>
+                  <div className="flex flex-1 flex-col gap-2">
+                    <label className="karya-caption font-medium">
+                      Target Stage
+                    </label>
                     <select
                       value={nextStage}
                       onChange={(e) => setNextStage(e.target.value)}
-                      className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[13px]"
+                      className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[16px] leading-6"
                     >
-                      {PIPELINE_STAGES.filter((s) => s !== "all" && s !== "hired").map((s) => (
+                      {PIPELINE_STAGES.filter(
+                        (s) => s !== "all" && s !== "hired",
+                      ).map((s) => (
                         <option key={s} value={s}>
                           {s}
                         </option>
@@ -1470,7 +1676,10 @@ export default function RecruitmentPage() {
                   <Button
                     size="sm"
                     loading={moveStageMut.isPending}
-                    disabled={nextStage === "rejected" && rejectionReason.trim().length < 3}
+                    disabled={
+                      nextStage === "rejected" &&
+                      rejectionReason.trim().length < 3
+                    }
                     onClick={() => moveStageMut.mutate()}
                   >
                     Update Stage
@@ -1490,7 +1699,7 @@ export default function RecruitmentPage() {
 
             {canEdit && selectedCandidate.stage !== "hired" && (
               <Card className="space-y-3 p-4">
-                <h3 className="flex items-center gap-2 text-[14px] font-semibold">
+                <h3 className="flex items-center gap-2 text-[16px] leading-6 font-semibold">
                   <CalendarClock className="h-4 w-4 text-[var(--karya-brand)]" />
                   <span>2. Schedule Interview Round</span>
                 </h3>
@@ -1511,14 +1720,18 @@ export default function RecruitmentPage() {
                     value={scheduledAt}
                     onChange={(e) => setScheduledAt(e.target.value)}
                   />
-                  <div className="flex flex-col gap-1.5">
-                    <label className="text-[13px] font-medium">Mode</label>
+                  <div className="flex flex-col gap-2">
+                    <label className="text-[16px] leading-6 font-medium">
+                      Mode
+                    </label>
                     <select
                       value={interviewMode}
                       onChange={(e) =>
-                        setInterviewMode(e.target.value as "video" | "in_person" | "phone")
+                        setInterviewMode(
+                          e.target.value as "video" | "in_person" | "phone",
+                        )
                       }
-                      className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[13px]"
+                      className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[16px] leading-6"
                     >
                       <option value="video">Video Meet</option>
                       <option value="in_person">In Person</option>
@@ -1544,60 +1757,65 @@ export default function RecruitmentPage() {
               </Card>
             )}
 
-            {canCreate && canViewComp && selectedCandidate.stage !== "hired" && (
-              <Card className="space-y-3 p-4">
-                <h3 className="flex items-center gap-2 text-[14px] font-semibold">
-                  <Award className="h-4 w-4 text-[var(--karya-brand)]" />
-                  <span>3. Issue Job Offer &amp; Candidate Acceptance Link</span>
-                </h3>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <Input
-                    label="Annual CTC (₹)"
-                    required
-                    value={offerCtc}
-                    onChange={(e) => setOfferCtc(e.target.value)}
-                    placeholder="1500000"
-                  />
-                  <Input
-                    label="Joining Bonus (₹)"
-                    value={joiningBonus}
-                    onChange={(e) => setJoiningBonus(e.target.value)}
-                  />
-                  <Input
-                    label="Proposed DOJ"
-                    type="date"
-                    value={proposedDoj}
-                    onChange={(e) => setProposedDoj(e.target.value)}
-                  />
-                </div>
-                <Button
-                  size="sm"
-                  loading={issueOfferMut.isPending}
-                  disabled={!offerCtc || !proposedDoj}
-                  onClick={() => issueOfferMut.mutate()}
-                >
-                  Generate Offer Letter &amp; Portal Token
-                </Button>
-
-                {latestIssuedToken && (
-                  <div className="rounded-[var(--karya-radius-sm)] border border-emerald-200 bg-emerald-50/70 p-3 text-[12px] text-emerald-950">
-                    <div className="font-semibold">
-                      Offer {latestIssuedToken.offerNumber} generated!
-                    </div>
-                    <p className="mt-1">
-                      When the candidate accepts using their one-time token, KaryaHR automatically
-                      marks them <strong>Hired</strong> and creates their{" "}
-                      <strong>Pre-Joiner KYC</strong> record.
-                    </p>
-                    {latestIssuedToken.warnings.length > 0 && (
-                      <p className="mt-1 font-medium text-amber-800">
-                        Budget Alert: {latestIssuedToken.warnings.join(", ")}
-                      </p>
-                    )}
+            {canCreate &&
+              canViewComp &&
+              selectedCandidate.stage !== "hired" && (
+                <Card className="space-y-3 p-4">
+                  <h3 className="flex items-center gap-2 text-[16px] leading-6 font-semibold">
+                    <Award className="h-4 w-4 text-[var(--karya-brand)]" />
+                    <span>
+                      3. Issue Job Offer &amp; Candidate Acceptance Link
+                    </span>
+                  </h3>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <Input
+                      label="Annual CTC (₹)"
+                      required
+                      value={offerCtc}
+                      onChange={(e) => setOfferCtc(e.target.value)}
+                      placeholder="1500000"
+                    />
+                    <Input
+                      label="Joining Bonus (₹)"
+                      value={joiningBonus}
+                      onChange={(e) => setJoiningBonus(e.target.value)}
+                    />
+                    <Input
+                      label="Proposed DOJ"
+                      type="date"
+                      value={proposedDoj}
+                      onChange={(e) => setProposedDoj(e.target.value)}
+                    />
                   </div>
-                )}
-              </Card>
-            )}
+                  <Button
+                    size="sm"
+                    loading={issueOfferMut.isPending}
+                    disabled={!offerCtc || !proposedDoj}
+                    onClick={() => issueOfferMut.mutate()}
+                  >
+                    Generate Offer Letter &amp; Portal Token
+                  </Button>
+
+                  {latestIssuedToken && (
+                    <div className="rounded-[var(--karya-radius-sm)] border border-emerald-200 bg-emerald-50/70 p-3 karya-caption text-emerald-950">
+                      <div className="font-semibold">
+                        Offer {latestIssuedToken.offerNumber} generated!
+                      </div>
+                      <p className="mt-1">
+                        When the candidate accepts using their one-time token,
+                        KaryaHR automatically marks them <strong>Hired</strong>{" "}
+                        and creates their <strong>Pre-Joiner KYC</strong>{" "}
+                        record.
+                      </p>
+                      {latestIssuedToken.warnings.length > 0 && (
+                        <p className="mt-1 font-medium text-amber-800">
+                          Budget Alert: {latestIssuedToken.warnings.join(", ")}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </Card>
+              )}
           </div>
         )}
       </Drawer>
@@ -1633,14 +1851,18 @@ export default function RecruitmentPage() {
             />
           </div>
 
-          <div className="flex flex-col gap-1.5">
-            <label className="text-[13px] font-medium">Hiring Recommendation</label>
+          <div className="flex flex-col gap-2">
+            <label className="text-[16px] leading-6 font-medium">
+              Hiring Recommendation
+            </label>
             <select
               value={scoreRec}
               onChange={(e) =>
-                setScoreRec(e.target.value as "strong_hire" | "hire" | "hold" | "no_hire")
+                setScoreRec(
+                  e.target.value as "strong_hire" | "hire" | "hold" | "no_hire",
+                )
               }
-              className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[13px]"
+              className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[16px] leading-6"
             >
               <option value="strong_hire">Strong Hire</option>
               <option value="hire">Hire</option>
@@ -1649,14 +1871,16 @@ export default function RecruitmentPage() {
             </select>
           </div>
 
-          <div className="flex flex-col gap-1.5">
-            <label className="text-[13px] font-medium">Structured Feedback *</label>
+          <div className="flex flex-col gap-2">
+            <label className="text-[16px] leading-6 font-medium">
+              Structured Feedback *
+            </label>
             <textarea
               rows={4}
               value={scoreFeedback}
               onChange={(e) => setScoreFeedback(e.target.value)}
               placeholder="Strengths observed, areas of concern, and role level fit..."
-              className="rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] p-3 text-[13px]"
+              className="rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] p-3 text-[16px] leading-6"
             />
           </div>
 

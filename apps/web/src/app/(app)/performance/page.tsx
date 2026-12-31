@@ -44,7 +44,12 @@ interface CycleRow {
   self_review_due_date: string | null;
   manager_review_due_date: string | null;
   rating_scale_max: number;
-  rating_bands: Array<{ min: string; max: string; code: string; label: string }>;
+  rating_bands: Array<{
+    min: string;
+    max: string;
+    code: string;
+    label: string;
+  }>;
   status: string;
   enrolled_count: number;
   created_at: string;
@@ -150,19 +155,27 @@ export default function PerformancePage() {
   const queryClient = useQueryClient();
   const { pushToast } = useToast();
 
-  const canManageCycles = Boolean(me?.permissions.includes("performance.cycle.manage"));
+  const canManageCycles = Boolean(
+    me?.permissions.includes("performance.cycle.manage"),
+  );
   const canSelf = Boolean(me?.permissions.includes("performance.self"));
   const canManagerEdit = Boolean(
     me?.permissions.includes("performance.edit") &&
-      me?.role_codes.some((c) => c !== "employee")
+    me?.role_codes.some((c) => c !== "employee"),
   );
   const canCalibrate = Boolean(me?.permissions.includes("performance.approve"));
   const canFeedback = Boolean(
-    me?.permissions.includes("performance.feedback") || canManagerEdit || canCalibrate
+    me?.permissions.includes("performance.feedback") ||
+    canManagerEdit ||
+    canCalibrate,
   );
-  const canViewComp = Boolean(me?.sensitive_flags.includes("emp.compensation.view"));
+  const canViewComp = Boolean(
+    me?.sensitive_flags.includes("emp.compensation.view"),
+  );
   const canApplyComp = Boolean(
-    canCalibrate && canViewComp && me?.permissions.includes("emp.compensation.create")
+    canCalibrate &&
+    canViewComp &&
+    me?.permissions.includes("emp.compensation.create"),
   );
 
   const [tab, setTab] = React.useState<string>("goals");
@@ -172,14 +185,17 @@ export default function PerformancePage() {
   const [cycleDrawerOpen, setCycleDrawerOpen] = React.useState(false);
   const [goalDrawerOpen, setGoalDrawerOpen] = React.useState(false);
   const [progressGoal, setProgressGoal] = React.useState<GoalRow | null>(null);
-  const [selectedReview, setSelectedReview] = React.useState<AppraisalRow | null>(null);
+  const [selectedReview, setSelectedReview] =
+    React.useState<AppraisalRow | null>(null);
 
   // Cycle form
   const [cycleCode, setCycleCode] = React.useState("CYC-2026-FY");
-  const [cycleName, setCycleName] = React.useState("FY 2026-27 Annual Appraisal");
-  const [cycleType, setCycleType] = React.useState<"quarterly" | "half_yearly" | "annual">(
-    "annual"
+  const [cycleName, setCycleName] = React.useState(
+    "FY 2026-27 Annual Appraisal",
   );
+  const [cycleType, setCycleType] = React.useState<
+    "quarterly" | "half_yearly" | "annual"
+  >("annual");
   const [periodStart, setPeriodStart] = React.useState("2026-04-01");
   const [periodEnd, setPeriodEnd] = React.useState("2027-03-31");
   const [ratingScale, setRatingScale] = React.useState<5 | 10>(5);
@@ -188,12 +204,12 @@ export default function PerformancePage() {
   const [goalEmpId, setGoalEmpId] = React.useState("");
   const [goalTitle, setGoalTitle] = React.useState("");
   const [goalDesc, setGoalDesc] = React.useState("");
-  const [goalCategory, setGoalCategory] = React.useState<"individual" | "department" | "company">(
-    "individual"
-  );
-  const [goalUnit, setGoalUnit] = React.useState<"percentage" | "number" | "currency">(
-    "percentage"
-  );
+  const [goalCategory, setGoalCategory] = React.useState<
+    "individual" | "department" | "company"
+  >("individual");
+  const [goalUnit, setGoalUnit] = React.useState<
+    "percentage" | "number" | "currency"
+  >("percentage");
   const [goalTarget, setGoalTarget] = React.useState("100");
   const [goalWeight, setGoalWeight] = React.useState("25");
 
@@ -213,7 +229,9 @@ export default function PerformancePage() {
   const [mgrDesigId, setMgrDesigId] = React.useState("");
   const [mgrIncPct, setMgrIncPct] = React.useState("");
 
-  const [fbType, setFbType] = React.useState<"team_lead" | "peer" | "skip_level">("team_lead");
+  const [fbType, setFbType] = React.useState<
+    "team_lead" | "peer" | "skip_level"
+  >("team_lead");
   const [fbRating, setFbRating] = React.useState("4.25");
   const [fbStrengths, setFbStrengths] = React.useState("");
   const [fbImprovements, setFbImprovements] = React.useState("");
@@ -224,7 +242,8 @@ export default function PerformancePage() {
   const [calDesigId, setCalDesigId] = React.useState("");
   const [calIncPct, setCalIncPct] = React.useState("");
   const [calRelease, setCalRelease] = React.useState(true);
-  const [compEffectiveDate, setCompEffectiveDate] = React.useState("2027-04-01");
+  const [compEffectiveDate, setCompEffectiveDate] =
+    React.useState("2027-04-01");
 
   const cyclesQ = useQuery({
     queryKey: ["performance", "cycles", me?.tenant_id],
@@ -241,7 +260,8 @@ export default function PerformancePage() {
   const desigsQ = useQuery({
     queryKey: ["org", "designations", me?.tenant_id],
     enabled: Boolean(token && (canManagerEdit || canCalibrate)),
-    queryFn: () => apiFetch<DesignationOption[]>("/org/designations", { token }),
+    queryFn: () =>
+      apiFetch<DesignationOption[]>("/org/designations", { token }),
   });
 
   const goalsQ = useQuery({
@@ -252,7 +272,7 @@ export default function PerformancePage() {
         selectedCycleId
           ? `/performance/goals?cycle_id=${encodeURIComponent(selectedCycleId)}`
           : "/performance/goals",
-        { token }
+        { token },
       ),
   });
 
@@ -264,7 +284,7 @@ export default function PerformancePage() {
         selectedCycleId
           ? `/performance/reviews?cycle_id=${encodeURIComponent(selectedCycleId)}`
           : "/performance/reviews",
-        { token }
+        { token },
       ),
   });
 
@@ -296,7 +316,8 @@ export default function PerformancePage() {
     onError: (err: unknown) => {
       pushToast({
         tone: "danger",
-        title: err instanceof ApiError ? err.message : "Failed to create cycle.",
+        title:
+          err instanceof ApiError ? err.message : "Failed to create cycle.",
       });
     },
   });
@@ -309,8 +330,13 @@ export default function PerformancePage() {
         body: JSON.stringify({ status }),
       }),
     onSuccess: (updated) => {
-      void queryClient.invalidateQueries({ queryKey: ["performance", "cycles"] });
-      pushToast({ tone: "info", title: `Cycle ${updated.code} moved to ${formatLabel(updated.status)}.` });
+      void queryClient.invalidateQueries({
+        queryKey: ["performance", "cycles"],
+      });
+      pushToast({
+        tone: "info",
+        title: `Cycle ${updated.code} moved to ${formatLabel(updated.status)}.`,
+      });
     },
   });
 
@@ -351,15 +377,18 @@ export default function PerformancePage() {
   const updateProgressMut = useMutation({
     mutationFn: () => {
       if (!progressGoal) throw new Error("No goal selected.");
-      return apiFetch<GoalRow>(`/performance/goals/${progressGoal.id}/progress`, {
-        method: "POST",
-        token,
-        body: JSON.stringify({
-          achieved_value: achievedVal || "0",
-          self_rating: goalSelfRating || null,
-          manager_rating: goalMgrRating || null,
-        }),
-      });
+      return apiFetch<GoalRow>(
+        `/performance/goals/${progressGoal.id}/progress`,
+        {
+          method: "POST",
+          token,
+          body: JSON.stringify({
+            achieved_value: achievedVal || "0",
+            self_rating: goalSelfRating || null,
+            manager_rating: goalMgrRating || null,
+          }),
+        },
+      );
     },
     onSuccess: (updated) => {
       setProgressGoal(null);
@@ -372,7 +401,10 @@ export default function PerformancePage() {
     onError: (err: unknown) => {
       pushToast({
         tone: "danger",
-        title: err instanceof ApiError ? err.message : "Failed to update goal progress.",
+        title:
+          err instanceof ApiError
+            ? err.message
+            : "Failed to update goal progress.",
       });
     },
   });
@@ -390,21 +422,25 @@ export default function PerformancePage() {
             self_achievements: selfAchievements,
             self_challenges: selfChallenges || null,
           }),
-        }
+        },
       );
     },
     onSuccess: (updated) => {
       setSelectedReview(updated);
-      void queryClient.invalidateQueries({ queryKey: ["performance", "reviews"] });
+      void queryClient.invalidateQueries({
+        queryKey: ["performance", "reviews"],
+      });
       pushToast({
         tone: "success",
-        title: "Self-assessment submitted and routed to your Reporting Manager's Task Inbox.",
+        title:
+          "Self-assessment submitted and routed to your Reporting Manager's Task Inbox.",
       });
     },
     onError: (err: unknown) => {
       pushToast({
         tone: "danger",
-        title: err instanceof ApiError ? err.message : "Self-assessment failed.",
+        title:
+          err instanceof ApiError ? err.message : "Self-assessment failed.",
       });
     },
   });
@@ -424,12 +460,14 @@ export default function PerformancePage() {
             recommended_designation_id: mgrDesigId || null,
             increment_pct: mgrIncPct || null,
           }),
-        }
+        },
       );
     },
     onSuccess: (updated) => {
       setSelectedReview(updated);
-      void queryClient.invalidateQueries({ queryKey: ["performance", "reviews"] });
+      void queryClient.invalidateQueries({
+        queryKey: ["performance", "reviews"],
+      });
       pushToast({
         tone: "success",
         title: "Manager evaluation submitted for Calibration.",
@@ -438,7 +476,8 @@ export default function PerformancePage() {
     onError: (err: unknown) => {
       pushToast({
         tone: "danger",
-        title: err instanceof ApiError ? err.message : "Manager evaluation failed.",
+        title:
+          err instanceof ApiError ? err.message : "Manager evaluation failed.",
       });
     },
   });
@@ -446,27 +485,36 @@ export default function PerformancePage() {
   const feedbackMut = useMutation({
     mutationFn: () => {
       if (!selectedReview) throw new Error("No review selected.");
-      return apiFetch<FeedbackNoteRow>(`/performance/reviews/${selectedReview.id}/feedback`, {
-        method: "POST",
-        token,
-        body: JSON.stringify({
-          feedback_type: fbType,
-          rating: fbRating || null,
-          strengths: fbStrengths,
-          improvements: fbImprovements || null,
-        }),
-      });
+      return apiFetch<FeedbackNoteRow>(
+        `/performance/reviews/${selectedReview.id}/feedback`,
+        {
+          method: "POST",
+          token,
+          body: JSON.stringify({
+            feedback_type: fbType,
+            rating: fbRating || null,
+            strengths: fbStrengths,
+            improvements: fbImprovements || null,
+          }),
+        },
+      );
     },
     onSuccess: () => {
       setFbStrengths("");
       setFbImprovements("");
-      void queryClient.invalidateQueries({ queryKey: ["performance", "reviews"] });
-      pushToast({ tone: "success", title: "360 / Team-Lead feedback note recorded." });
+      void queryClient.invalidateQueries({
+        queryKey: ["performance", "reviews"],
+      });
+      pushToast({
+        tone: "success",
+        title: "360 / Team-Lead feedback note recorded.",
+      });
     },
     onError: (err: unknown) => {
       pushToast({
         tone: "danger",
-        title: err instanceof ApiError ? err.message : "Feedback submission failed.",
+        title:
+          err instanceof ApiError ? err.message : "Feedback submission failed.",
       });
     },
   });
@@ -474,23 +522,29 @@ export default function PerformancePage() {
   const calibrateMut = useMutation({
     mutationFn: () => {
       if (!selectedReview) throw new Error("No review selected.");
-      return apiFetch<AppraisalRow>(`/performance/reviews/${selectedReview.id}/calibrate`, {
-        method: "POST",
-        token,
-        body: JSON.stringify({
-          calibrated_rating: calRating,
-          calibration_notes: calNotes || null,
-          promotion_recommended: calPromo,
-          recommended_designation_id: calDesigId || null,
-          increment_pct: canViewComp && calIncPct ? calIncPct : null,
-          comp_effective_from: canViewComp && compEffectiveDate ? compEffectiveDate : null,
-          release_to_employee: calRelease,
-        }),
-      });
+      return apiFetch<AppraisalRow>(
+        `/performance/reviews/${selectedReview.id}/calibrate`,
+        {
+          method: "POST",
+          token,
+          body: JSON.stringify({
+            calibrated_rating: calRating,
+            calibration_notes: calNotes || null,
+            promotion_recommended: calPromo,
+            recommended_designation_id: calDesigId || null,
+            increment_pct: canViewComp && calIncPct ? calIncPct : null,
+            comp_effective_from:
+              canViewComp && compEffectiveDate ? compEffectiveDate : null,
+            release_to_employee: calRelease,
+          }),
+        },
+      );
     },
     onSuccess: (updated) => {
       setSelectedReview(updated);
-      void queryClient.invalidateQueries({ queryKey: ["performance", "reviews"] });
+      void queryClient.invalidateQueries({
+        queryKey: ["performance", "reviews"],
+      });
       pushToast({
         tone: "success",
         title:
@@ -520,21 +574,27 @@ export default function PerformancePage() {
             increment_pct: calIncPct || null,
             apply_promotion_job_change: true,
           }),
-        }
+        },
       );
     },
     onSuccess: (updated) => {
       setSelectedReview(updated);
-      void queryClient.invalidateQueries({ queryKey: ["performance", "reviews"] });
+      void queryClient.invalidateQueries({
+        queryKey: ["performance", "reviews"],
+      });
       pushToast({
         tone: "success",
-        title: "Effective-dated EmployeeCompHistory revision (& promotion) applied.",
+        title:
+          "Effective-dated EmployeeCompHistory revision (& promotion) applied.",
       });
     },
     onError: (err: unknown) => {
       pushToast({
         tone: "danger",
-        title: err instanceof ApiError ? err.message : "Compensation handoff failed.",
+        title:
+          err instanceof ApiError
+            ? err.message
+            : "Compensation handoff failed.",
       });
     },
   });
@@ -547,18 +607,27 @@ export default function PerformancePage() {
       }),
     onSuccess: (updated) => {
       setSelectedReview(updated);
-      void queryClient.invalidateQueries({ queryKey: ["performance", "reviews"] });
+      void queryClient.invalidateQueries({
+        queryKey: ["performance", "reviews"],
+      });
       pushToast({ tone: "success", title: "Appraisal acknowledged." });
     },
   });
 
   const downloadAppraisalPdf = async (reviewId: string, empCode: string) => {
-    const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
-    const res = await fetch(`${base}/performance/reviews/${reviewId}/letter.pdf`, {
-      headers: { Authorization: `Bearer ${token ?? ""}` },
-    });
+    const base =
+      process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
+    const res = await fetch(
+      `${base}/performance/reviews/${reviewId}/letter.pdf`,
+      {
+        headers: { Authorization: `Bearer ${token ?? ""}` },
+      },
+    );
     if (!res.ok) {
-      pushToast({ tone: "danger", title: "Appraisal Letter PDF download failed." });
+      pushToast({
+        tone: "danger",
+        title: "Appraisal Letter PDF download failed.",
+      });
       return;
     }
     const blob = await res.blob();
@@ -573,7 +642,7 @@ export default function PerformancePage() {
   const myOwnWeightTotal = React.useMemo(() => {
     if (!me?.employee_id) return null;
     const active = (goalsQ.data ?? []).filter(
-      (g) => g.employee_id === me.employee_id && g.status !== "cancelled"
+      (g) => g.employee_id === me.employee_id && g.status !== "cancelled",
     );
     const sum = active.reduce((acc, g) => acc + Number(g.weightage), 0);
     return sum.toFixed(2);
@@ -587,8 +656,8 @@ export default function PerformancePage() {
       sortValue: (r) => r.title,
       render: (r) => (
         <div>
-          <div className="font-medium text-[13.5px]">{r.title}</div>
-          <div className="text-[12px] text-[var(--karya-text-secondary)]">
+          <div className="font-medium text-[16px] leading-6">{r.title}</div>
+          <div className="karya-caption text-[var(--karya-text-secondary)]">
             {r.emp_name} ({r.emp_code}) • {formatLabel(r.category)}
           </div>
         </div>
@@ -598,14 +667,16 @@ export default function PerformancePage() {
       key: "weight",
       header: "Weight",
       align: "right",
-      render: (r) => <span className="tabular-nums font-medium">{r.weightage}%</span>,
+      render: (r) => (
+        <span className="tabular-nums font-medium">{r.weightage}%</span>
+      ),
     },
     {
       key: "progress",
       header: "Achievement",
       render: (r) => (
         <div className="w-36 space-y-1">
-          <div className="flex justify-between tabular-nums text-[11.5px]">
+          <div className="flex justify-between tabular-nums karya-caption">
             <span>
               {r.achieved_value} / {r.target_value}
             </span>
@@ -625,7 +696,7 @@ export default function PerformancePage() {
       header: "Self / Mgr Score",
       align: "right",
       render: (r) => (
-        <span className="tabular-nums text-[12.5px]">
+        <span className="tabular-nums karya-caption">
           {r.self_rating ?? "—"} / {r.manager_rating ?? "—"}
         </span>
       ),
@@ -634,7 +705,9 @@ export default function PerformancePage() {
       key: "status",
       header: "Status",
       render: (r) => (
-        <StatusBadge tone={pmsTone[r.status] ?? "neutral"}>{formatLabel(r.status)}</StatusBadge>
+        <StatusBadge tone={pmsTone[r.status] ?? "neutral"}>
+          {formatLabel(r.status)}
+        </StatusBadge>
       ),
     },
     {
@@ -668,7 +741,7 @@ export default function PerformancePage() {
       render: (r) => (
         <div>
           <div className="font-medium">{r.emp_name}</div>
-          <div className="font-mono text-[11.5px] text-[var(--karya-text-secondary)]">
+          <div className="font-mono karya-caption text-[var(--karya-text-secondary)]">
             {r.emp_code} • {r.cycle_code}
           </div>
         </div>
@@ -679,7 +752,9 @@ export default function PerformancePage() {
       header: "Weighted KPI",
       align: "right",
       render: (r) => (
-        <span className="tabular-nums font-medium">{r.weighted_goal_score ?? "—"}</span>
+        <span className="tabular-nums font-medium">
+          {r.weighted_goal_score ?? "—"}
+        </span>
       ),
     },
     {
@@ -716,15 +791,23 @@ export default function PerformancePage() {
       key: "merit",
       header: "Merit / Comp Sync",
       render: (r) => (
-        <div className="flex items-center gap-1.5 text-[12px]">
-          {r.promotion_recommended && <StatusBadge tone="info">Promotion</StatusBadge>}
-          {r.increment_pct ? (
-            <span className="tabular-nums font-medium">+{r.increment_pct}%</span>
-          ) : null}
-          {r.comp_revision_applied && <StatusBadge tone="success">CTC Synced</StatusBadge>}
-          {!r.promotion_recommended && !r.increment_pct && !r.comp_revision_applied && (
-            <span className="text-[var(--karya-text-muted)]">—</span>
+        <div className="flex items-center gap-2 karya-caption">
+          {r.promotion_recommended && (
+            <StatusBadge tone="info">Promotion</StatusBadge>
           )}
+          {r.increment_pct ? (
+            <span className="tabular-nums font-medium">
+              +{r.increment_pct}%
+            </span>
+          ) : null}
+          {r.comp_revision_applied && (
+            <StatusBadge tone="success">CTC Synced</StatusBadge>
+          )}
+          {!r.promotion_recommended &&
+            !r.increment_pct &&
+            !r.comp_revision_applied && (
+              <span className="text-[var(--karya-text-muted)]">—</span>
+            )}
         </div>
       ),
     },
@@ -740,7 +823,9 @@ export default function PerformancePage() {
   ];
 
   const isSelectedOwnReview = Boolean(
-    selectedReview && me?.employee_id && selectedReview.employee_id === me.employee_id
+    selectedReview &&
+    me?.employee_id &&
+    selectedReview.employee_id === me.employee_id,
   );
 
   return (
@@ -758,7 +843,7 @@ export default function PerformancePage() {
                 aria-label="Active Review Cycle"
                 value={selectedCycleId}
                 onChange={(e) => setSelectedCycleId(e.target.value)}
-                className="h-9 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[13px] font-medium"
+                className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[16px] leading-6 font-medium"
               >
                 {(cyclesQ.data ?? []).map((c) => (
                   <option key={c.id} value={c.id}>
@@ -768,7 +853,11 @@ export default function PerformancePage() {
               </select>
             )}
             {(canSelf || canManagerEdit) && selectedCycleId && (
-              <Button size="sm" variant="outline" onClick={() => setGoalDrawerOpen(true)}>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setGoalDrawerOpen(true)}
+              >
                 <Target className="h-3.5 w-3.5" />
                 <span>Add KPI / Goal</span>
               </Button>
@@ -786,9 +875,21 @@ export default function PerformancePage() {
           activeId={tab}
           onChange={setTab}
           items={[
-            { id: "goals", label: "Goals & Weighted KPIs", count: goalsQ.data?.length },
-            { id: "reviews", label: "Appraisals & Calibration", count: reviewsQ.data?.length },
-            { id: "cycles", label: "Review Cycles", count: cyclesQ.data?.length ?? 0 },
+            {
+              id: "goals",
+              label: "Goals & Weighted KPIs",
+              count: goalsQ.data?.length,
+            },
+            {
+              id: "reviews",
+              label: "Appraisals & Calibration",
+              count: reviewsQ.data?.length,
+            },
+            {
+              id: "cycles",
+              label: "Review Cycles",
+              count: cyclesQ.data?.length ?? 0,
+            },
           ]}
         />
 
@@ -796,12 +897,16 @@ export default function PerformancePage() {
         {tab === "goals" && (
           <div className="space-y-4">
             {myOwnWeightTotal !== null && (
-              <Card className="flex items-center justify-between px-4 py-3 text-[13px]">
+              <Card className="flex items-center justify-between px-4 py-3 text-[16px] leading-6">
                 <div className="flex items-center gap-2">
                   <Sparkles className="h-4 w-4 text-[var(--karya-brand)]" />
-                  <span>My Active Goal Weightage Allocation in Selected Cycle:</span>
+                  <span>
+                    My Active Goal Weightage Allocation in Selected Cycle:
+                  </span>
                 </div>
-                <span className="tabular-nums font-semibold">{myOwnWeightTotal}% / 100.00%</span>
+                <span className="tabular-nums font-semibold">
+                  {myOwnWeightTotal}% / 100.00%
+                </span>
               </Card>
             )}
             <DataTable
@@ -841,7 +946,7 @@ export default function PerformancePage() {
         {tab === "cycles" && (
           <Card className="divide-y divide-[var(--karya-border-default)]">
             {(cyclesQ.data ?? []).length === 0 ? (
-              <div className="p-8 text-center text-[13px] text-[var(--karya-text-muted)]">
+              <div className="p-8 text-center text-[16px] leading-6 text-[var(--karya-text-muted)]">
                 No performance review cycles configured yet.
               </div>
             ) : (
@@ -850,29 +955,36 @@ export default function PerformancePage() {
                 return (
                   <div
                     key={c.id}
-                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5"
+                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-4"
                   >
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="font-mono text-[12px] text-[var(--karya-text-secondary)]">
+                        <span className="font-mono karya-caption text-[var(--karya-text-secondary)]">
                           {c.code}
                         </span>
-                        <span className="font-medium text-[14px]">{c.name}</span>
+                        <span className="font-medium text-[16px] leading-6">
+                          {c.name}
+                        </span>
                         <StatusBadge tone={pmsTone[c.status] ?? "neutral"}>
                           {formatLabel(c.status)}
                         </StatusBadge>
                       </div>
-                      <div className="mt-0.5 text-[12px] text-[var(--karya-text-secondary)]">
-                        {formatLabel(c.cycle_type)} • {c.period_start} → {c.period_end} •
-                        Scale: 1–{c.rating_scale_max} • Enrolled:{" "}
-                        <span className="tabular-nums font-medium">{c.enrolled_count}</span>
+                      <div className="mt-1 karya-caption text-[var(--karya-text-secondary)]">
+                        {formatLabel(c.cycle_type)} • {c.period_start} →{" "}
+                        {c.period_end} • Scale: 1–{c.rating_scale_max} •
+                        Enrolled:{" "}
+                        <span className="tabular-nums font-medium">
+                          {c.enrolled_count}
+                        </span>
                       </div>
                     </div>
                     {canManageCycles && nextSt && (
                       <Button
                         size="sm"
                         variant="outline"
-                        onClick={() => cycleStatusMut.mutate({ id: c.id, status: nextSt })}
+                        onClick={() =>
+                          cycleStatusMut.mutate({ id: c.id, status: nextSt })
+                        }
                       >
                         Advance to {formatLabel(nextSt)}
                       </Button>
@@ -900,14 +1012,18 @@ export default function PerformancePage() {
               value={cycleCode}
               onChange={(e) => setCycleCode(e.target.value)}
             />
-            <div className="flex flex-col gap-1.5">
-              <label className="text-[13px] font-medium">Cadence</label>
+            <div className="flex flex-col gap-2">
+              <label className="text-[16px] leading-6 font-medium">
+                Cadence
+              </label>
               <select
                 value={cycleType}
                 onChange={(e) =>
-                  setCycleType(e.target.value as "quarterly" | "half_yearly" | "annual")
+                  setCycleType(
+                    e.target.value as "quarterly" | "half_yearly" | "annual",
+                  )
                 }
-                className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[13px]"
+                className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[16px] leading-6"
               >
                 <option value="annual">Annual</option>
                 <option value="half_yearly">Half-Yearly</option>
@@ -935,12 +1051,14 @@ export default function PerformancePage() {
               onChange={(e) => setPeriodEnd(e.target.value)}
             />
           </div>
-          <div className="flex flex-col gap-1.5">
-            <label className="text-[13px] font-medium">Rating Scale</label>
+          <div className="flex flex-col gap-2">
+            <label className="text-[16px] leading-6 font-medium">
+              Rating Scale
+            </label>
             <select
               value={ratingScale}
               onChange={(e) => setRatingScale(Number(e.target.value) as 5 | 10)}
-              className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[13px]"
+              className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[16px] leading-6"
             >
               <option value={5}>5-Point Scale (1.00 – 5.00)</option>
               <option value={10}>10-Point Scale (1.00 – 10.00)</option>
@@ -980,28 +1098,36 @@ export default function PerformancePage() {
             placeholder="e.g., Reduce monthly payroll closing turnaround to < 4 hours"
           />
           <div className="grid grid-cols-2 gap-3">
-            <div className="flex flex-col gap-1.5">
-              <label className="text-[13px] font-medium">Alignment Level</label>
+            <div className="flex flex-col gap-2">
+              <label className="text-[16px] leading-6 font-medium">
+                Alignment Level
+              </label>
               <select
                 value={goalCategory}
                 onChange={(e) =>
-                  setGoalCategory(e.target.value as "individual" | "department" | "company")
+                  setGoalCategory(
+                    e.target.value as "individual" | "department" | "company",
+                  )
                 }
-                className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[13px]"
+                className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[16px] leading-6"
               >
                 <option value="individual">Individual KPI</option>
                 <option value="department">Department Objective</option>
                 <option value="company">Company OKR</option>
               </select>
             </div>
-            <div className="flex flex-col gap-1.5">
-              <label className="text-[13px] font-medium">Metric Unit</label>
+            <div className="flex flex-col gap-2">
+              <label className="text-[16px] leading-6 font-medium">
+                Metric Unit
+              </label>
               <select
                 value={goalUnit}
                 onChange={(e) =>
-                  setGoalUnit(e.target.value as "percentage" | "number" | "currency")
+                  setGoalUnit(
+                    e.target.value as "percentage" | "number" | "currency",
+                  )
                 }
-                className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[13px]"
+                className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[16px] leading-6"
               >
                 <option value="percentage">Percentage (%)</option>
                 <option value="number">Numeric Count</option>
@@ -1044,7 +1170,11 @@ export default function PerformancePage() {
         open={Boolean(progressGoal)}
         onClose={() => setProgressGoal(null)}
         title="Update KPI Progress & Rating"
-        description={progressGoal ? `${progressGoal.title} (${progressGoal.weightage}%)` : undefined}
+        description={
+          progressGoal
+            ? `${progressGoal.title} (${progressGoal.weightage}%)`
+            : undefined
+        }
       >
         {progressGoal && (
           <div className="space-y-4">
@@ -1061,14 +1191,15 @@ export default function PerformancePage() {
                 onChange={(e) => setGoalSelfRating(e.target.value)}
                 placeholder="4.25"
               />
-              {canManagerEdit && me?.employee_id !== progressGoal.employee_id && (
-                <Input
-                  label="Manager Rating (Optional)"
-                  value={goalMgrRating}
-                  onChange={(e) => setGoalMgrRating(e.target.value)}
-                  placeholder="4.50"
-                />
-              )}
+              {canManagerEdit &&
+                me?.employee_id !== progressGoal.employee_id && (
+                  <Input
+                    label="Manager Rating (Optional)"
+                    value={goalMgrRating}
+                    onChange={(e) => setGoalMgrRating(e.target.value)}
+                    placeholder="4.50"
+                  />
+                )}
             </div>
             <Button
               className="w-full"
@@ -1099,26 +1230,36 @@ export default function PerformancePage() {
       >
         {selectedReview && (
           <div className="space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--karya-radius-md)] bg-[var(--karya-bg-subtle)] px-4 py-3 text-[13px]">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--karya-radius-md)] bg-[var(--karya-bg-subtle)] px-4 py-3 text-[16px] leading-6">
               <div className="flex items-center gap-2">
-                <span className="text-[var(--karya-text-secondary)]">Status:</span>
+                <span className="text-[var(--karya-text-secondary)]">
+                  Status:
+                </span>
                 <StatusBadge tone={pmsTone[selectedReview.status] ?? "neutral"}>
                   {formatLabel(selectedReview.status)}
                 </StatusBadge>
               </div>
               <div>
-                <span className="text-[var(--karya-text-secondary)]">Weighted Goal Score:</span>{" "}
+                <span className="text-[var(--karya-text-secondary)]">
+                  Weighted Goal Score:
+                </span>{" "}
                 <span className="tabular-nums font-semibold">
                   {selectedReview.weighted_goal_score ?? "—"}
                 </span>
               </div>
-              {(canViewComp || (isSelectedOwnReview && selectedReview.status === "released")) &&
-                (selectedReview.status === "calibrated" || selectedReview.status === "released") && (
+              {(canViewComp ||
+                (isSelectedOwnReview &&
+                  selectedReview.status === "released")) &&
+                (selectedReview.status === "calibrated" ||
+                  selectedReview.status === "released") && (
                   <Button
                     size="sm"
                     variant="outline"
                     onClick={() =>
-                      void downloadAppraisalPdf(selectedReview.id, selectedReview.emp_code)
+                      void downloadAppraisalPdf(
+                        selectedReview.id,
+                        selectedReview.emp_code,
+                      )
                     }
                   >
                     <FileDown className="h-3.5 w-3.5" />
@@ -1133,20 +1274,24 @@ export default function PerformancePage() {
               selectedReview.status !== "calibrated" &&
               selectedReview.status !== "released" && (
                 <Card className="space-y-3 p-4">
-                  <h3 className="text-[14px] font-semibold">Submit My Self-Assessment</h3>
+                  <h3 className="text-[16px] leading-6 font-semibold">
+                    Submit My Self-Assessment
+                  </h3>
                   <Input
                     label={`Overall Self Rating (1.00 – ${selectedReview.rating_scale_max}.00)`}
                     required
                     value={selfRating}
                     onChange={(e) => setSelfRating(e.target.value)}
                   />
-                  <div className="flex flex-col gap-1.5">
-                    <label className="text-[13px] font-medium">Key Achievements *</label>
+                  <div className="flex flex-col gap-2">
+                    <label className="text-[16px] leading-6 font-medium">
+                      Key Achievements *
+                    </label>
                     <textarea
                       rows={3}
                       value={selfAchievements}
                       onChange={(e) => setSelfAchievements(e.target.value)}
-                      className="rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] p-3 text-[13px]"
+                      className="rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] p-3 text-[16px] leading-6"
                     />
                   </div>
                   <Input
@@ -1169,7 +1314,9 @@ export default function PerformancePage() {
             {isSelectedOwnReview && selectedReview.status === "released" && (
               <Card className="space-y-3 p-4">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-[14px] font-semibold">Final Released Appraisal</h3>
+                  <h3 className="text-[16px] leading-6 font-semibold">
+                    Final Released Appraisal
+                  </h3>
                   {selectedReview.employee_acknowledged_at ? (
                     <StatusBadge tone="success">Acknowledged</StatusBadge>
                   ) : (
@@ -1183,15 +1330,16 @@ export default function PerformancePage() {
                     </Button>
                   )}
                 </div>
-                <p className="text-[13px] text-[var(--karya-text-secondary)]">
-                  Calibrated Score: <strong>{selectedReview.calibrated_rating}</strong> (
+                <p className="text-[16px] leading-6 text-[var(--karya-text-secondary)]">
+                  Calibrated Score:{" "}
+                  <strong>{selectedReview.calibrated_rating}</strong> (
                   {formatLabel(selectedReview.final_band_code)})
                   {selectedReview.proposed_annual_ctc
                     ? ` • Revised Annual CTC: ₹${selectedReview.proposed_annual_ctc}`
                     : ""}
                 </p>
                 {selectedReview.manager_feedback && (
-                  <p className="rounded bg-[var(--karya-bg-subtle)] p-3 text-[12.5px]">
+                  <p className="rounded bg-[var(--karya-bg-subtle)] p-3 karya-caption">
                     {selectedReview.manager_feedback}
                   </p>
                 )}
@@ -1203,13 +1351,16 @@ export default function PerformancePage() {
               (canManagerEdit || canCalibrate) &&
               selectedReview.status !== "released" && (
                 <Card className="space-y-3 p-4">
-                  <h3 className="text-[14px] font-semibold">1. Reporting Manager Evaluation</h3>
+                  <h3 className="text-[16px] leading-6 font-semibold">
+                    1. Reporting Manager Evaluation
+                  </h3>
                   {selectedReview.self_achievements && (
-                    <div className="rounded bg-[var(--karya-bg-subtle)] p-3 text-[12.5px]">
+                    <div className="rounded bg-[var(--karya-bg-subtle)] p-3 karya-caption">
                       <div className="font-medium">
-                        Employee Self-Review ({selectedReview.self_rating ?? "—"}):
+                        Employee Self-Review (
+                        {selectedReview.self_rating ?? "—"}):
                       </div>
-                      <p className="mt-0.5 text-[var(--karya-text-secondary)]">
+                      <p className="mt-1 text-[var(--karya-text-secondary)]">
                         {selectedReview.self_achievements}
                       </p>
                     </div>
@@ -1227,7 +1378,7 @@ export default function PerformancePage() {
                       placeholder="12.00"
                     />
                   </div>
-                  <div className="flex items-center gap-4 text-[13px]">
+                  <div className="flex items-center gap-4 text-[16px] leading-6">
                     <label className="flex items-center gap-2">
                       <input
                         type="checkbox"
@@ -1240,7 +1391,7 @@ export default function PerformancePage() {
                       <select
                         value={mgrDesigId}
                         onChange={(e) => setMgrDesigId(e.target.value)}
-                        className="h-9 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-2.5 text-[12.5px]"
+                        className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 karya-caption"
                       >
                         <option value="">Select New Designation</option>
                         {(desigsQ.data ?? []).map((d) => (
@@ -1251,13 +1402,15 @@ export default function PerformancePage() {
                       </select>
                     )}
                   </div>
-                  <div className="flex flex-col gap-1.5">
-                    <label className="text-[13px] font-medium">Manager Feedback *</label>
+                  <div className="flex flex-col gap-2">
+                    <label className="text-[16px] leading-6 font-medium">
+                      Manager Feedback *
+                    </label>
                     <textarea
                       rows={3}
                       value={mgrFeedback}
                       onChange={(e) => setMgrFeedback(e.target.value)}
-                      className="rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] p-3 text-[13px]"
+                      className="rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] p-3 text-[16px] leading-6"
                     />
                   </div>
                   <Button
@@ -1275,31 +1428,40 @@ export default function PerformancePage() {
             {/* D. TEAM-LEAD / PEER FEEDBACK NOTE */}
             {!isSelectedOwnReview && canFeedback && (
               <Card className="space-y-3 p-4">
-                <h3 className="flex items-center gap-2 text-[14px] font-semibold">
+                <h3 className="flex items-center gap-2 text-[16px] leading-6 font-semibold">
                   <MessageSquarePlus className="h-4 w-4 text-[var(--karya-brand)]" />
-                  <span>Team-Lead / Peer Feedback Notes ({selectedReview.feedback_notes.length})</span>
+                  <span>
+                    Team-Lead / Peer Feedback Notes (
+                    {selectedReview.feedback_notes.length})
+                  </span>
                 </h3>
                 {selectedReview.feedback_notes.map((n) => (
                   <div
                     key={n.id}
-                    className="rounded border border-[var(--karya-border-default)] p-2.5 text-[12px]"
+                    className="rounded border border-[var(--karya-border-default)] p-2.5 karya-caption"
                   >
                     <div className="font-medium">
                       {formatLabel(n.feedback_type).toUpperCase()}{" "}
                       {n.rating ? `• ${n.rating} ★` : ""}
                     </div>
-                    <p className="mt-0.5 text-[var(--karya-text-secondary)]">{n.strengths}</p>
+                    <p className="mt-1 text-[var(--karya-text-secondary)]">
+                      {n.strengths}
+                    </p>
                   </div>
                 ))}
                 <div className="grid grid-cols-2 gap-3">
-                  <div className="flex flex-col gap-1.5">
-                    <label className="text-[12.5px] font-medium">Feedback Type</label>
+                  <div className="flex flex-col gap-2">
+                    <label className="karya-caption font-medium">
+                      Feedback Type
+                    </label>
                     <select
                       value={fbType}
                       onChange={(e) =>
-                        setFbType(e.target.value as "team_lead" | "peer" | "skip_level")
+                        setFbType(
+                          e.target.value as "team_lead" | "peer" | "skip_level",
+                        )
                       }
-                      className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[13px]"
+                      className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 text-[16px] leading-6"
                     >
                       <option value="team_lead">Team Leader</option>
                       <option value="peer">Peer Review</option>
@@ -1337,7 +1499,7 @@ export default function PerformancePage() {
             {/* E. CALIBRATION, RELEASE & COMPENSATION HANDOFF */}
             {!isSelectedOwnReview && canCalibrate && (
               <Card className="space-y-3 p-4">
-                <h3 className="flex items-center gap-2 text-[14px] font-semibold">
+                <h3 className="flex items-center gap-2 text-[16px] leading-6 font-semibold">
                   <Award className="h-4 w-4 text-[var(--karya-brand)]" />
                   <span>2. Dept / HR Calibration &amp; Merit Handoff</span>
                 </h3>
@@ -1364,7 +1526,7 @@ export default function PerformancePage() {
                     </>
                   )}
                 </div>
-                <div className="flex flex-wrap items-center gap-4 text-[13px]">
+                <div className="flex flex-wrap items-center gap-4 text-[16px] leading-6">
                   <label className="flex items-center gap-2">
                     <input
                       type="checkbox"
@@ -1377,7 +1539,7 @@ export default function PerformancePage() {
                     <select
                       value={calDesigId}
                       onChange={(e) => setCalDesigId(e.target.value)}
-                      className="h-9 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-2.5 text-[12.5px]"
+                      className="h-10 rounded-[var(--karya-radius-sm)] border border-[var(--karya-border-default)] bg-[var(--karya-bg-surface)] px-3 karya-caption"
                     >
                       <option value="">Select Promoted Designation</option>
                       {(desigsQ.data ?? []).map((d) => (
@@ -1421,7 +1583,9 @@ export default function PerformancePage() {
                         onClick={() => applyCompMut.mutate()}
                       >
                         <TrendingUp className="h-3.5 w-3.5" />
-                        <span>Apply Effective-Dated CTC &amp; Promotion Revision</span>
+                        <span>
+                          Apply Effective-Dated CTC &amp; Promotion Revision
+                        </span>
                       </Button>
                     )}
                 </div>
